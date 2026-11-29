@@ -254,6 +254,7 @@ StatusTrackingBarManager = Widget()
 StatusTrackingBarManager.barContainers = { first, second }
 StatusTrackingBarManager.UpdateBarsShown = function() return "native-manager-result" end
 StatusTrackingBarManager.CheckForLayoutChange = function() end
+StatusTrackingBarManager.UpdateBarVisuals = function() end
 BagsBar = Widget()
 BagsBar.BorderArt, BagsBar.divider = Widget(), Widget()
 BagsBar.HorizontalDividersPool, BagsBar.VerticalDividersPool = Pool({ BagsBar.divider }), Pool({})
@@ -1066,6 +1067,13 @@ Enabled(false, false, false)
 do
     local previousLevel, previousCurrency, previousCreate = UnitLevel, C_CurrencyInfo, CreateFrame
     local previousFirstShown, previousSecondShown = first.shown, second.shown
+    local previousFirstBar, previousSecondBar = first.current, second.current
+    local previousEditor, previousActionBar = EditModeManagerFrame, MainActionBar
+    local initialized, defaultPosition = false, false
+    EditModeManagerFrame = { IsInitialized = function() return initialized end }
+    first.GetTop = function() return 240 end
+    second.GetTop = function() return 270 end
+    second.IsInDefaultPosition = function() return defaultPosition end
     local level, balance, cap = 59, 0, 25000
     UnitLevel = function() return level end
     C_CurrencyInfo = { GetCurrencyInfo = function(id)
@@ -1081,23 +1089,55 @@ do
         return frame
     end
     first.shown, second.shown = true, false
+    first.current, second.current = first.bars[3], nil
     Suite.db.maxLevelHonorBar, Suite.db.progressBarValues = true, true
     skin:Apply()
     equal(skin.honorBar, nil, "Honor leaves the XP bar alone below level 60")
     level = 60
     skin.events:OnEvent("PLAYER_LEVEL_UP"); Flush()
+    equal(skin.honorBar, nil, "Honor waits for saved Edit Mode anchors at login")
+    initialized = true
+    skin.events:OnEvent("EDIT_MODE_LAYOUTS_UPDATED"); Flush()
     local bar = skin.honorBar
     equal(bar:IsShown(), true, "level 60 shows the Suite Honor bar")
     equal(bar.value, 0, "zero Honor is still a valid balance")
     equal(bar.high, 25000, "Honor uses the live currency cap")
     equal(bar.honorAnchor, second, "Honor uses the free slot beside watched reputation")
     equal(first.shown, true, "Honor leaves the occupied progress slot visible")
-    first.shown, first.pendingBarToShowIndex = false, 3
+    first.shown, first.current, first.pendingBarToShowIndex = false, nil, 3
     skin.events:OnEvent("PLAYER_ENTERING_WORLD"); Flush()
     equal(bar.honorAnchor, second, "Honor avoids the slot reserved for Reputation while it is hidden at login")
     equal(first.shown, false, "the Honor refresh never changes native slot visibility")
-    first.shown, first.pendingBarToShowIndex = true, nil
+    first.shown, first.current, first.pendingBarToShowIndex = true, first.bars[3], nil
     equal(PanelShown(bar), true, "Honor uses the shared Suite progress bar treatment")
+    Suite.db.statusBarSkin, Suite.db.progressBarCustomSize = true, true
+    skin:Apply()
+    local width = skin:Options()
+    equal(second:GetWidth(), width + STATUS_BAR_SIZE_ADJUSTMENT, "Edit Mode's Honor slot matches the custom width")
+    second.shown, second.isInEditMode = true, true
+    StatusTrackingBarManager:UpdateBarVisuals(); Flush()
+    equal(bar.honorAnchor, second, "an empty Edit Mode preview keeps Honor on its saved slot")
+    equal(bar.point[1], "BOTTOMLEFT", "Honor begins at the same edge as the native bar")
+    equal(bar.point[3], "BOTTOMLEFT", "Honor stays inside the saved slot")
+    defaultPosition = true
+    StatusTrackingBarManager:UpdateBarVisuals(); Flush()
+    equal(bar.honorAnchor, first, "automatic placement follows the actual reputation bar")
+    equal(bar.point[3], "TOPLEFT", "automatic Honor placement stacks above reputation")
+    second.shown, second.isInEditMode = false, false
+    StatusTrackingBarManager:UpdateBarVisuals(); Flush()
+    equal(bar.honorAnchor, first, "closing Edit Mode keeps the automatic Honor anchor")
+    defaultPosition = false
+    StatusTrackingBarManager:CheckForLayoutChange(); Flush()
+    equal(bar.honorAnchor, second, "an explicitly positioned slot resumes its own placement")
+    first.shown, first.current = false, nil
+    first.IsInDefaultPosition = function() return true end
+    MainActionBar = Widget()
+    Suite.db.progressBarCustomSize = false
+    skin:Apply()
+    equal(bar.honorAnchor, MainActionBar, "without a tracked faction Honor follows the action bar stack")
+    equal(bar:GetWidth(), first:GetWidth() - STATUS_BAR_SIZE_ADJUSTMENT, "the fallback retains the native progress-bar width")
+    first.shown, first.current, first.IsInDefaultPosition = true, first.bars[3], nil
+    skin:Apply()
     balance, cap = 3000, 27000
     Combat(true)
     skin.events:OnEvent("CURRENCY_DISPLAY_UPDATE")
@@ -1111,10 +1151,14 @@ do
     skin.events:OnEvent("CURRENCY_DISPLAY_UPDATE")
     equal(bar:IsShown(), true, "restored currency data shows Honor again")
     Suite.db.maxLevelHonorBar = false
+    Suite.db.statusBarSkin, Suite.db.progressBarCustomSize = false, false
     skin:Apply()
     equal(bar:IsShown(), false, "disabling Honor releases its progress-bar slot")
+    equal(second:GetWidth(), 1192, "releasing Honor restores native slot dimensions")
     skin.honorBar = nil
     first.shown, second.shown = previousFirstShown, previousSecondShown
+    first.current, second.current = previousFirstBar, previousSecondBar
+    EditModeManagerFrame, MainActionBar = previousEditor, previousActionBar
     UnitLevel, C_CurrencyInfo, CreateFrame = previousLevel, previousCurrency, previousCreate
 end
 Suite.GUI:Select(saved.page); Suite.GUI.frame:SetShown(saved.shown)

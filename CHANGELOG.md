@@ -1,5 +1,12 @@
 # Forever Suite
 
+## 1.0.34 — November 28, 2026
+
+- Honor follows the saved status-bar position at level 60. Automatically positioned bars stay aligned, and the Status Bar 2 outline matches the configured Suite size in Edit Mode.
+- Restock reports confirmed purchases and remaining shortages. Offer rows explain limits from bundles, vendor stock or bag space.
+- The Characters sort dropdown adds **Rested XP %**. The highest comparable percentage appears first, and offline estimates stay labeled.
+- Refresh the Icy Veins endgame presets across all nine classes and add a Protection Warrior dungeon build. Update Balance Druid's leveling plan for the revised talent tree.
+
 ## 1.0.33 — November 27, 2026
 
 - Try the optional tabbed settings layout from **Appearance → Preview tabbed layout**. It adds Home shortcuts and groups Restock, Shopping List, and Supply Checklist together. Return to the original layout from the header with your settings intact.

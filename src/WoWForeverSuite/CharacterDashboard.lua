@@ -6,6 +6,8 @@ local PAGE_SIZE, LIMIT = 5, 200
 local WELL_RESTED_SPELL, WELL_RESTED_MAX_RANK = 1225478, 5
 local REST_XP_CAP, REST_XP_PER_RANK = 1.5, 0.04
 local REST_XP_SECONDS_PER_LEVEL = 8 * 60 * 60 / 0.05
+local sortOrder = { "name", "money", "level", "restedPercent", "at" }
+local sortLabels = { name = "Name", money = "Gold", level = "Level", restedPercent = "Rested XP %", at = "Updated" }
 -- Forever 1.60.1.71037 LevelExperience, ContentSetID 0, levels 1 through 59.
 local LEVEL_XP = {
     400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500, 7600,
@@ -75,17 +77,22 @@ local function ReadRestedXP(at)
 end
 local function RestedPercent(amount, xpMax, level)
     if not xpMax then return end
-    if amount <= xpMax then return math.floor(amount * 100.0 / xpMax) end
+    if amount <= xpMax then return amount * 100.0 / xpMax end
     -- Only use the bundled curve when it agrees with the live reading for this level.
     if not level or LEVEL_XP[level] ~= xpMax then return end
     local percent = 100
     amount = amount - xpMax
     for nextLevel = level + 1, #LEVEL_XP do
         local requirement = LEVEL_XP[nextLevel]
-        if amount < requirement then return percent + math.floor(amount * 100.0 / requirement) end
+        if amount < requirement then return percent + amount * 100.0 / requirement end
         amount, percent = amount - requirement, percent + 100
     end
     return percent
+end
+local function SnapshotRestedPercent(snapshot, confirmed)
+    if not snapshot or snapshot.maxLevel then return end
+    local estimate = not confirmed and snapshot.estimate
+    return RestedPercent(estimate or snapshot.amount, estimate and snapshot.offline.xpMax or snapshot.xpMax, snapshot.level)
 end
 local function RestedLabel(snapshot, confirmed)
     if not snapshot then return "Not recorded" end
@@ -94,9 +101,9 @@ local function RestedLabel(snapshot, confirmed)
     local amount = estimate or snapshot.amount
     local label = Call(BreakUpLargeNumbers, amount)
     label = (estimate and "≈" or "") .. (Text(label) and label or tostring(amount))
-    local xpMax = estimate and snapshot.offline.xpMax or snapshot.xpMax
-    local percent = RestedPercent(amount, xpMax, snapshot.level)
+    local percent = SnapshotRestedPercent(snapshot, confirmed)
     if not percent then return label end
+    percent = math.floor(percent)
     return label .. " (" .. (amount > 0 and percent == 0 and "<1" or tostring(percent)) .. "%)", percent
 end
 local function FindWellRestedNode(traits, treeID, configID)
@@ -246,7 +253,7 @@ function Dashboard:Rows(query, sort)
     if not Integer(region, 1, 1000000) then return {}, 0, 0, 0, false, false end
     current = Text(current) and current or nil
     if not Suite.IsReadable(query) or type(query) ~= "string" or #query > 100 or query:find("[%c|]") then return {}, 0, 0, 0, false end
-    if not Text(sort) or not ({ name = true, money = true, level = true, at = true })[sort] then sort = "name" end
+    if not Text(sort) or not sortLabels[sort] then sort = "name" end
     local tokens = {}; for token in query:lower():gmatch("%S+") do tokens[#tokens + 1] = token end
     local rows, total, gold, known, limited = {}, 0, 0, 0, false
     local now = current and At(Call(GetServerTime))
@@ -275,11 +282,14 @@ function Dashboard:Rows(query, sort)
             words = words:lower()
             local matches = true
             for _, token in ipairs(tokens) do if not words:find(token, 1, true) then matches = false; break end end
-            if matches then rows[#rows + 1] = row end
+            if matches then
+                if sort == "restedPercent" then row.restedPercent = SnapshotRestedPercent(row.restedXP) end
+                rows[#rows + 1] = row
+            end
         end
     end
     table.sort(rows, function(a, b)
-        if sort == "money" or sort == "level" or sort == "at" then
+        if sort ~= "name" then
             local left, right = a[sort], b[sort]
             if (left ~= nil) ~= (right ~= nil) then return left ~= nil end
             if left ~= right then return left > right end
@@ -369,9 +379,17 @@ function Dashboard:Build(parent)
         return button
     end
     self.sortButton = Button(596, 0, 184, "Sort: Name", function()
-        self.sort = ({ name = "money", money = "level", level = "at", at = "name" })[self.sort] or "name"
-        self.page = 1; self:RefreshView()
+        if InCombatLockdown() then return end
+        Suite.Menus.CreateContextMenu(self.sortButton, function(_, root)
+            for _, key in ipairs(sortOrder) do
+                root:CreateRadio(sortLabels[key], function() return self.sort == key end, function()
+                    self.sort, self.page = key, 1
+                    self:RefreshView()
+                end)
+            end
+        end)
     end)
+    Suite.Theme:DropdownIndicator(self.sortButton)
     self.summary = Label(panel, 12, white, 0, -40, 780)
     self.coverage = Label(panel, 11, muted, 0, -59, 780)
     Label(panel, 11, muted, 12, -86, 414):SetText("CHARACTER · CLICK TO SELECT")
@@ -465,7 +483,7 @@ function Dashboard:Render()
     local count = math.min(PAGE_SIZE, #rows - (self.page - 1) * PAGE_SIZE)
     local bottom = 108 + math.max(count, 1) * 56
     self.placeholder:SetShown(self.query == "")
-    self.sortButton.label:SetText("Sort: " .. ({ name = "Name", money = "Gold", level = "Level", at = "Updated" })[self.sort])
+    self.sortButton.label:SetText("Sort: " .. (sortLabels[self.sort] or sortLabels.name))
     self.summary:SetText("Recorded gold: " .. self:Money(known > 0 and gold or nil))
     self.coverage:SetText(#rows .. "/" .. total .. " characters  ·  Gold recorded for " .. known .. "/" .. total
         .. (limited and "  ·  List limit reached" or ""))

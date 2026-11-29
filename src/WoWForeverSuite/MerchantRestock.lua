@@ -210,6 +210,9 @@ function Restock:Rows()
             elseif row.quantity == 0 then
                 row.reason = capacity < row.bundle and "No safe bag space"
                     or (row.need < row.bundle and "Bundles of " .. row.bundle .. " · exceeds target" or "Not enough stock for a bundle")
+            elseif row.quantity < row.need then
+                if capacity < row.need and capacity <= available then row.limit = "Bag space"
+                elseif available < row.need then row.limit = "Vendor stock" end
             end
         end
         row.key = Key(row)
@@ -218,13 +221,21 @@ function Restock:Rows()
     return offers, not bags and "Carried bags unavailable / busy. No purchases allowed." or nil, waiting or not bags
 end
 function Restock:Stop(message)
-    if self.job and self.job.pending then self.unconfirmed = self.job.pending end
+    local job = self.job
+    if job and job.pending then self.unconfirmed = job.pending end
     self.confirmClear = nil
     if self.timer then self.timer:Cancel(); self.timer = nil end
     if self.deadline then self.deadline:Cancel(); self.deadline = nil end
     if self.viewTimer then self.viewTimer:Cancel(); self.viewTimer = nil end
     self.job = nil
-    if message then self.message = message end
+    if message then
+        if job and job.bought > 0 then
+            local entry = #job.entries == 1 and job.entries[1]
+            local items = entry and #entry.name <= 48 and " × " .. entry.name or (job.bought == 1 and " item" or " items")
+            message = "Bought " .. job.bought .. items .. ". " .. message
+        end
+        self.message = message
+    end
 end
 function Restock:ReconcileUnconfirmed()
     local pending = self.unconfirmed
@@ -281,9 +292,24 @@ function Restock:Start(automatic)
         self.message = reason or "Check available gold and select an affordable purchase."
         self:Refresh(); return false
     end
-    self.job = { entries = entries, index = 1, budget = total, spent = 0, requests = 0, merchant = self.merchant, automatic = automatic }
+    self.job = { entries = entries, index = 1, budget = total, spent = 0, bought = 0,
+        requests = 0, merchant = self.merchant, automatic = automatic }
     self.message = "Buying selected items · waiting for observed bag and money changes."
     self:Advance(); self:Refresh(); return true
+end
+local function PurchaseResult(entries, counts)
+    local short, remaining = 0, 0
+    for _, entry in ipairs(entries) do
+        local need = math.max(0, entry.target - (counts[entry.id] or 0))
+        if need > 0 then short, remaining = short + 1, remaining + need end
+    end
+    if short == 0 then return "Selected targets met." end
+    if #entries > 1 then return ("Still need %d across %d %s."):format(remaining, short, short == 1 and "target" or "targets") end
+    local entry = entries[1]
+    local message = "Still need " .. remaining .. "."
+    if remaining < entry.bundle then return message .. " Sold in bundles of " .. entry.bundle .. "." end
+    if entry.limit then return message .. " Purchase limited by " .. entry.limit:lower() .. "." end
+    return message
 end
 function Restock:Advance()
     local job = self.job; if not job then return end
@@ -297,6 +323,7 @@ function Restock:Advance()
         if (bags.counts[pending.id] or 0) < pending.before + pending.quantity or money > pending.money - pending.cost then return end
         if self.deadline then self.deadline:Cancel(); self.deadline = nil end
         pending.entry.quantity = pending.entry.quantity - pending.quantity
+        job.bought = job.bought + pending.quantity
         job.pending = nil
     end
     local entry = job.entries[job.index]
@@ -304,7 +331,7 @@ function Restock:Advance()
         job.index = job.index + 1; entry = job.entries[job.index]
     end
     if not entry then
-        self:Stop("Selected purchases confirmed in your bags."); self.selected = {}
+        self:Stop(PurchaseResult(job.entries, bags.counts)); self.selected = {}
         if job.automatic then self:Refresh("confirm") end
         return
     end
@@ -409,7 +436,7 @@ function Restock:Refresh(selection)
             button.buy:SetText(row.quantity); button.cost:SetText(row.reason and "—" or Money(row.cost))
             local note = row.reason
             if not note then
-                note = row.bundle > 1 and "Bundles of " .. row.bundle or Money(row.price) .. " each"
+                note = row.limit or (row.bundle > 1 and "Bundles of " .. row.bundle or Money(row.price) .. " each")
                 if row.quantity < row.need then note = note .. " · " .. (row.need - row.quantity) .. " still needed" end
             end
             button.note:SetText(note)

@@ -1,6 +1,6 @@
 local addonName, Suite = ...
 Suite.name = addonName
-Suite.version = "1.0.33"
+Suite.version = "1.0.34"
 Suite.modules = {}
 Suite.pending = {}
 Suite.defaults = {

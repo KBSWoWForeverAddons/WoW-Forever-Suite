@@ -1,6 +1,10 @@
 # Built-in talent preset sources
 
-Reviewed November 16, 2026. The 54 public Icy Veins Forever guides expose 27 leveling schedules, 41 PvE and three world/PvP allocations (71 presets). All nine current classes and their three talent-tree specs are represented. Feral has separate hybrid, bear tank and cat damage PvE presets; it remains one talent tree. World variants for Beast Mastery, Marksmanship and Elemental appear on PvE URLs but are explicitly labeled by their actual purpose. Calculator links identify revision 70755; this is source provenance, not proof of native compatibility with the installed build.
+Endgame reviewed November 28, 2026. All 27 Icy Veins Forever spec guides supply 45 builds across nine classes. The library includes 42 PvE and three World/PvP allocations. Feral has separate hybrid, bear tank, and cat damage presets. Beast Mastery, Marksmanship, and Elemental have World/PvP variants.
+
+The refresh changes Balance Druid, Holy Paladin, Enhancement Shaman's solo and dungeon variant, and Affliction Warlock. Fury Warrior follows the updated point order with the same final ranks. Protection Warrior has separate raid and dungeon options. Each exported 51-point order was checked against the ranks displayed in its guide and against the spell IDs and rank limits in the nine current standalone calculators.
+
+Leveling was reviewed November 16, 2026. The Balance Druid leveling preset was refreshed November 28 from its own 51-point export after the Balance tree revamp. The 27 leveling guides and 27 spec guides account for 72 total presets. The revised Balance exports use calculator revision `71139-3690ff24`. Other endgame calculator links use revisions 70755, 70888, 70938, and 70959. Installed-client verification remains pending.
 
 Only game spell IDs, ordered point selections, source URLs and original short Suite labels/hints are shipped. No guide prose, artwork, scripts or calculator implementation is bundled. Leveling pages display a level-dependent prefix, so spell mappings were read from all calculator inputs and the complete 51-point schedule from the calculator link, rather than copying the currently visible ranks. PvE allocations were read at full size.
 
@@ -8,7 +12,7 @@ Each preset resolves every spell to exactly one live node/entry, checks rank lim
 
 Existing per-class default specs remain the legacy reference when old character guide state has no preset ID. New guides and passive references retain the specific source/variant ID; removed or foreign IDs do not fall back to another spec. The source links below are also available in-game, offline, in each preview.
 
-The Leveling Builds category contains the 27 point-by-point leveling schedules. The Endgame Builds category contains the 44 complete level-60 allocations, including PvE and World/PvP alternatives. Neither entry point names a selected spec; previews retain individual spec names and return to their matching category.
+The Leveling Builds category contains the 27 point-by-point leveling schedules. The Endgame Builds category contains the 45 complete level-60 allocations, including PvE and World/PvP alternatives. Previews retain individual spec names and return to their matching category.
 
 | Class | Spec | Leveling guide | Spec talent guide | Full-build variants |
 | --- | --- | --- | --- | ---: |
@@ -38,6 +42,6 @@ The Leveling Builds category contains the 27 point-by-point leveling schedules. 
 | Warlock | Destruction | [Leveling](https://www.icy-veins.com/wow-forever/destruction-warlock-leveling) | [Spec builds](https://www.icy-veins.com/wow-forever/destruction-warlock-ranged-dps-pve-spec-builds-talents) | 1 |
 | Warrior | Arms | [Leveling](https://www.icy-veins.com/wow-forever/arms-warrior-leveling) | [Spec builds](https://www.icy-veins.com/wow-forever/arms-warrior-melee-dps-pve-spec-builds-talents) | 1 |
 | Warrior | Fury | [Leveling](https://www.icy-veins.com/wow-forever/fury-warrior-leveling) | [Spec builds](https://www.icy-veins.com/wow-forever/fury-warrior-melee-dps-pve-spec-builds-talents) | 1 |
-| Warrior | Protection | [Leveling](https://www.icy-veins.com/wow-forever/protection-warrior-leveling) | [Spec builds](https://www.icy-veins.com/wow-forever/protection-warrior-tank-pve-spec-builds-talents) | 1 |
+| Warrior | Protection | [Leveling](https://www.icy-veins.com/wow-forever/protection-warrior-leveling) | [Spec builds](https://www.icy-veins.com/wow-forever/protection-warrior-tank-pve-spec-builds-talents) | 2 |
 
-Research cache: `.cache/talent-presets-20261116/provenance.json` records the inspected spell maps, 51-point schedules and per-preset source URLs. This cache is never packaged. The shipped facts are in `TalentPlannerStarterData.lua`. Native appearance, actual class-tree compatibility and taint results remain pending.
+The research caches `.cache/talent-presets-20261116/provenance.json` and `.cache/talent-endgame-20261128/facts.txt` record the inspected spell maps and exported orders. The addon ships the factual selections and source links in `TalentPlannerStarterData.lua`.

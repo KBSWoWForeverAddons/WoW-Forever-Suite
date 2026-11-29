@@ -446,15 +446,18 @@ function Skin:ReputationTexture(status)
     status:ApplyPendingTextures()
 end
 
-function Skin:StatusBars(pass)
+local progressManagerMethods = { "UpdateBarsShown", "CheckForLayoutChange", "UpdateBarVisuals" }
+local progressContainerMethods = { "UpdateDividers", "SetShownBar", "ApplyPendingBarToShow", "ResizeContainerBars" }
+
+function Skin:StatusBars(pass, honorSlot)
     local manager, info = StatusTrackingBarManager, StatusTrackingBarInfo
     if not Usable(manager) or not Read(manager.barContainers, "table")
         or not Read(info, "table") or not Read(info.BarsEnum, "table") then return end
-    self:Watch(manager, "statusBarSkin", { "UpdateBarsShown", "CheckForLayoutChange" })
+    self:Watch(manager, "statusBarSkin", progressManagerMethods)
     for index = 1, 4 do
         local container = manager.barContainers[index]
         if Usable(container) and Read(container.bars, "table") then
-            self:Watch(container, "statusBarSkin", { "UpdateDividers", "ApplyPendingBarToShow", "ResizeContainerBars" })
+            self:Watch(container, "statusBarSkin", progressContainerMethods)
             local shown = type(container.GetShownBar) == "function" and container:GetShownBar()
             local skinnedShown, styled = false, {}
             for _, name in ipairs({ "Experience", "Honor", "Reputation" }) do
@@ -477,7 +480,7 @@ function Skin:StatusBars(pass)
                     end
                 end
             end
-            local customSize = skinnedShown and self:Dimensions(container, pass)
+            local customSize = (skinnedShown or container == honorSlot) and self:Dimensions(container, pass)
             -- Restore native size before placing dividers, including when this slot switches to another bar type.
             if not customSize and self.properties[container] then Restore(self.properties[container]) end
             for _, bar in ipairs(styled) do self:Progress(bar, pass, customSize) end
@@ -490,33 +493,47 @@ function Skin:StatusBars(pass)
 end
 
 function Skin:HonorAnchor()
+    local level = Enabled("maxLevelHonorBar") and PublicCall(UnitLevel, "player")
+    if not Positive(level) or level < 60 then return end
     local manager = StatusTrackingBarManager
     if not Usable(manager) or not Read(manager.barContainers, "table") then return end
-    self:Watch(manager, "statusBarSkin", { "UpdateBarsShown", "CheckForLayoutChange" })
+    local editor = EditModeManagerFrame
+    if Usable(editor) and type(editor.IsInitialized) == "function"
+        and PublicCall(editor.IsInitialized, editor) ~= true then return end
+    self:Watch(manager, "statusBarSkin", progressManagerMethods)
     local assignments = manager.shownBarIndices
     local vacant, highest, highestY
     for index = 1, 4 do
         local container = manager.barContainers[index]
-        if Usable(container) then
-            self:Watch(container, "statusBarSkin", { "ApplyPendingBarToShow", "ResizeContainerBars" })
+        if Anchorable(container) then
+            self:Watch(container, "statusBarSkin", progressContainerMethods)
+            -- Edit Mode displays empty containers as placeholders. Check the
+            -- bar assignment itself, including transitions that are still fading.
+            local current = PublicCall(container.GetShownBar, container)
             local shown = PublicCall(container.IsShown, container)
-            -- During login and fades, Blizzard can reserve a slot before it
-            -- becomes visible. Honor must stay clear of that pending bar.
+            local preview = Read(container.isInEditMode, "boolean") and container.isInEditMode
             local pending = container.pendingBarToShowIndex
             local assigned = Read(assignments, "table") and assignments[index]
             local reserved = Read(container.bars, "table") and (Positive(pending) and Usable(container.bars[pending])
                 or Positive(assigned) and Usable(container.bars[assigned]))
-            if shown == false and not reserved then
-                vacant = vacant or container
-            elseif shown == true or reserved then
+            if Usable(current) or (shown == true and not preview) or reserved then
                 local top = PublicCall(container.GetTop, container)
                 if Read(top, "number") and top == top and math.abs(top) < math.huge and (not highestY or top > highestY) then
                     highest, highestY = container, top
                 end
+            elseif shown == false or preview then
+                vacant = vacant or container
             end
         end
     end
-    return vacant or highest, not vacant and highest ~= nil
+    if vacant and PublicCall(vacant.IsInDefaultPosition, vacant) ~= true then return vacant, false, vacant end
+    -- The default native stack skips hidden slots. Their anchors can still
+    -- point to the login position or the last Edit Mode preview.
+    if highest then return highest, true, vacant end
+    if vacant and Anchorable(MainActionBar) and PublicCall(MainActionBar.IsShown, MainActionBar) == true then
+        return MainActionBar, true, vacant
+    end
+    return vacant, false, vacant
 end
 
 function Skin:UpdateHonorValue()
@@ -542,14 +559,8 @@ function Skin:UpdateHonorValue()
     if bar.honorAnchor then bar:Show() end
 end
 
-function Skin:Honor(pass)
+function Skin:Honor(pass, anchor, above, slot)
     local bar = self.honorBar
-    local level = Enabled("maxLevelHonorBar") and PublicCall(UnitLevel, "player")
-    if not Positive(level) or level < 60 then
-        if bar then bar:Hide() end
-        return
-    end
-    local anchor, above = self:HonorAnchor()
     if not anchor then
         if bar then bar.honorAnchor = nil; bar:Hide() end
         return
@@ -568,14 +579,15 @@ function Skin:Honor(pass)
         bar:SetScript("OnLeave", function() bar.honorHovered = nil; self:UpdateHonorValue() end)
     end
     local width, height = self:Options()
-    local nativeWidth, nativeHeight = PublicCall(anchor.GetWidth, anchor), PublicCall(anchor.GetHeight, anchor)
+    local sizeAnchor = anchor == MainActionBar and slot or anchor
+    local nativeWidth, nativeHeight = PublicCall(sizeAnchor.GetWidth, sizeAnchor), PublicCall(sizeAnchor.GetHeight, sizeAnchor)
     local inset = Positive(STATUS_BAR_SIZE_ADJUSTMENT) and STATUS_BAR_SIZE_ADJUSTMENT or 0
     if not Enabled("progressBarCustomSize") and Positive(nativeWidth) and Positive(nativeHeight)
         and nativeWidth > inset and nativeHeight > inset then width, height = nativeWidth - inset, nativeHeight - inset end
     bar:SetSize(width, height)
     bar:ClearAllPoints()
-    if above then bar:SetPoint("BOTTOM", anchor, "TOP", 0, 4)
-    else bar:SetPoint("CENTER", anchor, "CENTER") end
+    if above then bar:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", anchor == MainActionBar and 0 or 1, 3)
+    else bar:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 1, math.max(0, inset - 1)) end
     bar.honorAnchor = anchor
     self:Panel(bar, "maxLevelHonorBar", pass)
     self:ProgressSegments(bar)
@@ -668,8 +680,9 @@ function Skin:Refresh()
         return
     end
     local pass = {}
-    if Enabled("statusBarSkin") then self:StatusBars(pass) end
-    self:Honor(pass)
+    local honorAnchor, honorAbove, honorSlot = self:HonorAnchor()
+    if Enabled("statusBarSkin") then self:StatusBars(pass, honorSlot) end
+    self:Honor(pass, honorAnchor, honorAbove, honorSlot)
     if Enabled("bagBarSkin") then self:BagBar(pass) end
     if Enabled("microBarSkin") then self:MicroBar(pass) end
     self:Finish(pass)
@@ -716,7 +729,8 @@ function Skin:Apply()
                 for _, event in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED" }) do self.events:RegisterEvent(event) end
             end
             if Enabled("maxLevelHonorBar") then
-                for _, event in ipairs({ "PLAYER_LEVEL_UP", "UNIT_LEVEL", "CURRENCY_DISPLAY_UPDATE", "HONOR_XP_UPDATE" }) do
+                for _, event in ipairs({ "PLAYER_LEVEL_UP", "UNIT_LEVEL", "CURRENCY_DISPLAY_UPDATE", "HONOR_XP_UPDATE",
+                    "EDIT_MODE_LAYOUTS_UPDATED" }) do
                     self.events:RegisterEvent(event)
                 end
             end

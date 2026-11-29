@@ -1,5 +1,15 @@
 # Forever Suite in game testing
 
+## Restock and character roster polish — November 28, 2026
+
+At a vendor that sells in bundles of five, start seven items below the target. Confirm the planned quantity is five and the summary reports five bought and two still needed because of the bundle. Check a stock-limited or space-limited offer and verify its row explains the limit. For the roster, open **Sort → Rested XP %** with confirmed, estimated, zero, max-level and unrecorded entries. Check that the highest percentages come first and that each estimate remains labeled.
+
+On a Druid, open **Talent Builds → Leveling Builds → Balance Leveling Build**. Compare the level-60 preview to the guide and switch to an earlier level to check the initial point order. The previous preset ID should still open the appropriate plan. Native verification is pending.
+
+## Endgame talent presets — November 28, 2026
+
+Open **Endgame Builds** and compare each updated preset's 51 points with its source link. Check Balance Druid's Dreamstate, Holy Paladin, Enhancement Shaman's solo and dungeon build, Affliction Warlock, and Fury Warrior. On a Warrior, confirm both Protection raid and dungeon builds open and display different allocations. Reload with an existing built-in reference selected and confirm it still opens the intended spec and variant. Performance and native client compatibility remain to be checked.
+
 ## Missing Buffs global cooldown
 
 Outside combat, show two missing spell buffs and cast one from its reminder. The other clickable spell should display a brief swipe and become ready when the global cooldown ends. An actual spell cooldown should still show the full swipe. With expiry warnings enabled, the number should continue to show time left on the active buff. Check both a self-buff and a group buff if available. In-game verification is pending.
@@ -53,6 +63,16 @@ BugGrabber saved the Suite-attributed UseContainerItem error at 6:46:29 p.m. Cen
 
 Keep the usual options enabled for the next attempt. If right-clicking a recipe fails again, note the recipe and the preceding interaction, then exit normally before reloading. Read the flushed taint log before reopening WoW and trace the earliest contamination leading into the blocked call.
 
+On November 28, the flushed log captured one Suite-attributed `UseContainerItem` block at 10:04:03.582 a.m. Central. BugGrabber's count of seven includes earlier sessions. The saved character bank was last recorded at 10:03:59 a.m. Central. The capture is preserved in `.cache/taint-20261128/bag-use-100403.log`. The installed executable reports 1.60.1.71139.
+
+The player confirmed they closed the live bank immediately before right-clicking the item in their bags. In a later test they confirmed level-2 logging and reported `Bank type true nil` on all four checks spanning opening and closing the bank. The field stayed secure at those checks. The readable portion of the current log contained no blocked action.
+
+If the error returns during normal play, run `/run if BankPanel then print("Bank type",issecurevariable(BankPanel,"bankType")) end` immediately after the blocked click, before reopening the bank or reloading. Record the result and exit normally to preserve the failing session. This checks the field in the affected session.
+
+The next November 28 capture includes five `UseContainerItem` blocks from 1:00:35 to 1:01:19 p.m. Central. The saved chat confirms `Bank type false WoWForeverSuite` after the failure. The log first references the Suite saved-bank viewer at 12:57:21 p.m., and a bank snapshot in SavedVariables has a 12:57:27 p.m. timestamp. The player identified Shift+B as the preceding interaction. The account binding file maps it to Suite's Open bank view command. The capture is preserved in `.cache/taint-20261128/bag-use-130035.log`.
+
+To isolate the shortcut, start a fresh UI session away from a banker. Check the field, press Shift+B to open Saved Bank, check again, then close it with Shift+B and check once more. Compare with the same sequence using `/wfs bank` after a fresh reload if the field becomes tainted. At a live bank, Shift+B also has a separate path that captures and closes Blizzard's live panel. Test that path separately if the saved view leaves the field secure.
+
 ## Bank and combat reminder regression checklist
 
 1. Reload the development build. At a bank with **Bank snapshots** enabled, open a character's established bank, move a stack in or out, then walk away and use `/wfs bank`. Check the saved slots and the item's bank count in Inventory. On a fresh character, open the bank for the first time and check that the free tab loads and can be recorded. Check BugGrabber for `PurchaseBankTab` errors.
@@ -102,7 +122,9 @@ November 26, 2026. The player confirmed that Honor appears at level 60, matches 
 
 The player adjusted Reputation in Edit Mode after it appeared out of place on the first login. The Honor bar now skips slots Blizzard has reserved while their contents are still hidden. Relog with the adjusted layout and confirm both positions.
 
-Remaining checks include the XP bar below level 60, the amount and cap against the Currency pane, live updates when gaining or spending Honor, Edit Mode placement, and hiding the bar when the option is off.
+November 28, 2026. After the layout fix, the player confirmed that Honor and reputation kept their chosen positions in Edit Mode and after logging out and back in. The Status Bar 2 outline fit the bar. The running client build and UI scale were unreported for this check.
+
+Remaining checks include automatic placement above the active progress bar, **Use Edit Mode size**, the XP bar below level 60, the amount and cap against the Currency pane, live updates when gaining or spending Honor, and hiding the bar when the option is off.
 
 ## Book of Aquor quest item
 

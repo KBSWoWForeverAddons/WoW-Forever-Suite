@@ -24,7 +24,7 @@ Shopping subtracts recorded bags and personal banks across characters in the cur
 
 **Support diagnostics:** open **Suite Settings → Support** or type `/wfs support` (`/wfs diagnostics` also works). Select/copy the report with Ctrl+A/Ctrl+C or Select all, and use Refresh for current state. `/wfs status` prints capability problems and paused reasons in chat. Either command can capture combat context; open `/wfs support` afterward to copy it. Reports omit player/realm names, contacts, chat, inventory contents, macro text and custom names/weights. See [support reports](docs/support-report.md) for the status meanings and coverage.
 
-**Current source: 1.0.23.** See the [changelog](CHANGELOG.md#1023--november-18-2026).
+See the [changelog](CHANGELOG.md) for the latest release and changes.
 
 **Training Planner** has per-character pins and a wishlist cost estimate (`/wfs wishlist`). **Tools → Supply Checklist** (`/wfs checklist`) accepts item drops into its editor, IDs or pasted links; choose a quantity and explicitly **Save target**. Hover rows for native item details. Optional carried-stock tracking starts off; tooltips and targets work independently. **Mail → Mail Deadlines** optionally records mailbox deadlines and reminds at login (`/wfs maildeadlines`). Both tracking switches start off. **Suite Settings → What's New** links to recent additions (`/wfs whatsnew`).
 
@@ -42,7 +42,7 @@ Drag the settings window past screen edges to get it out of the way of previews.
 
 **Known vendor items:** enable `/wfs vendor` → **Known Items → Highlight already-known vendor items** for green highlights/checkmarks on learned recipes and collected items. Ordinary items in your bags do not count as learned. Missing data remains unmarked. This feature starts off and does not enable vendor automation. See the [smoke test](docs/testing.md#known-vendor-items---02102).
 
-The official source is **C:\Games\Development\GitHub Repos\WoW Forever Suite** (user-selected October 25, 2026). After restarting with this source, the footer should show **1.0.23**.
+The development checkout is **C:\Games\Development\GitHub Repos\WoW Forever Suite**. After reloading WoW, the settings footer shows the loaded addon version. Compare it with the `Version` in the addon's TOC when checking which copy is running.
 
 Open /wfs leveling > **Session journal** for six labeled cards and **Summary, Loot, Reputation, Levels and History**. New tracking adds deaths, loot estimates, ordinary reputation, level milestones and confirmed Suite sales/repairs. Old XP/gold/time remains; details not collected earlier show **Not recorded**. No EverCore history is imported. See the [smoke checklist](docs/testing.md#readable-journal-and-default-training-catalog---02103-october-22-2026).
 
@@ -108,9 +108,9 @@ FS Bandage now uses the item's normal targeting and self-cast settings. Updating
 
 ## Talent builds and everyday tools
 
-Open **Tools → Talent Builds** or `/wfs talents` to save drafts, order points, undo/redo, import/export and follow a build through manual native learning. Each class has a built-in leveling starter; preview a level or customize a copy. Draft availability follows its own spending and prerequisites. The level reference excludes bonus points; Reset draft is undoable and never resets learned talents.
+Open **Tools → Talent Builds** or `/wfs talents` to save drafts, order points, undo/redo, import/export and follow a build while learning talents manually. Browse **Leveling Builds** for point-by-point plans or **Endgame Builds** for level-60 allocations. Leveling previews use the selected level's regular talent points. Built-in plans can be copied into editable drafts, and **Reset draft** is undoable. See the [preset sources](docs/talent-preset-sources.md).
 
-Enable **Tools → Talent Builds → Always show full build information** to keep the last selected leveling or personal build's comparison markers on the native talent page, even with Builds closed. Leveling references show the full level-60 plan. The choice is remembered per character; native talent spending stays manual. This option starts off and requires the talent planner.
+Enable **Tools → Talent Builds → Always show full build information** to keep the selected built-in or personal build's comparison markers on the native talent page, even with Builds closed. Leveling references show the full level-60 plan. The choice is remembered per character. This option starts off and requires the talent planner.
 
 Open **Mail → Open Contacts** or /wfs contacts for one shared **Contacts / Groups / Preferences** window. Contacts has a group sidebar, search, remembered Name/Level sorting and details. Save a full-name contact, then click its row while Send Mail is open to fill To immediately; **Use as recipient** is also available. No transfer step is needed. Choose groups before saving, or create a contact while browsing a custom group to preselect it. Save/Cancel protects drafts across browsing and tabs. Contacts follow the current region and server type. Groups shows direct/inherited members, source explanations and deduplicated counts; click contact/source rows to change membership. Removing membership or deleting a group keeps saved contacts. Show/hide and reorder sidebar groups there. Preferences controls row details and recovery of unassigned contacts. Legacy categories become groups automatically. Mail Deadlines records observations only during mailbox visits; partial inboxes and check times are labelled. Passed deadlines mean another mailbox check is needed, not confirmed mail loss.
 
@@ -118,13 +118,15 @@ Open **Mail → Open Contacts** or /wfs contacts for one shared **Contacts / Gro
 
 **Bags & Gear → Professions** adds optional automatic own-item/trade enchant replacement confirmation for enchanters. It starts off and is independent of modifier Disenchant. Choose the enchant and item yourself; replacing an enchant loses the old one. Other confirmations and final trade acceptance stay manual.
 
-Enable **Profession leveling guides** there for a Leveling button attached to the profession window. The flyout shows remaining-step material estimates, recorded Have/Need counts, item tooltips, faction-specific directions and source links. Hide Done, Hide Stocked and Auto steps start on. **Select current leveling recipe** also starts on, including a one-time update for existing settings; later Off choices persist. It selects learned current-step recipes on opening or step changes, including with the flyout closed, and waits for manual crafting batches to finish. Reopen the profession after combat to resume following. Crafting always stays manual. Route estimates are provisional and some endgame routes remain incomplete.
+Enable **Profession leveling guides** there for a Leveling button attached to the profession window. The flyout shows remaining-step material estimates, recorded Have/Need counts, item tooltips, faction-specific directions and source links. Hide Done, Hide Stocked and Auto steps start on. **Select current leveling recipe** starts on and selects a learned current-step recipe while the guide is open and shows your active profession. It waits for manual crafting batches to finish. Reopen the profession after combat to resume following. Crafting stays manual.
 
 Under **Bags & Gear → Bags & Bank**, the optional **Deposit Reagents button** moves eligible carried crafting reagents that fit into your live personal bank when clicked. It starts off, stops on combat or context changes and never transfers from saved views. Search in a saved bank/bag view shares the native live bag/bank search while the saved view is open.
 
 ## Suite workspace
 
 Open **/wfs** for eight fixed sidebar sections: **Home**, **Bags & Gear**, **Combat**, **Maps & Interface**, **Quests & Leveling**, **Vendors & Mail**, **Tools**, and **Suite Settings**. Category directories list their pages without moving the sidebar. Search jumps directly to controls, including nested settings, and existing slash shortcuts still work.
+
+Try the optional tabbed layout from **Appearance → Preview tabbed layout**. Use **Exit layout preview** in the header to return to the sidebar layout with your settings intact.
 
 The rectangular panel fits itself to your screen. Home offers category cards and direct tool shortcuts. Each feature has one page with a single column of settings and labeled sections. Buffs start with your class list; Appearance and Advanced expand in place. Use the wheel over page controls to scroll, and select named values from menus instead of cycling choices. Nested scrolling lists and sliders with their own wheel adjustments retain those controls. Each optional feature retains its setting, and browsing does not enable modules. Buff reminders move through their settings preview; the live title/bar stays fixed and click-through.
 
@@ -134,7 +136,7 @@ Open **/wfs inventory** or choose **Tools → Characters & Inventory → Invento
 
 Search by item name, type, subtype or exact item ID. Save up to eight categories with the search and item filters. Item rows show quantities, locations and the age of their source records. Amber dates flag records at least a day old. Modified item clicks use the client's normal link and dressing room behavior.
 
-In the **Characters** tab, select an alt and click **Open saved bank** to see that character's recorded bank slots. Refresh records by enabling character and bank recording, logging into your alts and visiting their banks. Existing records remain readable when recording is off.
+The **Characters** tab shows recorded levels, gold, professions and rested XP. Choose **Sort → Rested XP %** to put the highest available percentage first. Offline estimates are labeled, and characters without a comparable percentage appear at the end. Select an alt and click **Open saved bank** to see its last recorded bank slots. Refresh the records by logging into your alts with recording enabled and visiting their banks. You can browse existing records with recording off.
 
 ## Item levels
 
@@ -516,6 +518,8 @@ Open `/wfs restock` anywhere outside combat to edit your **Saved list**. Drop it
 Enable **Merchant restocking** under **Supply Checklist** or **Vendor**. Open **Restock** at a merchant and drag an item from the merchant or your bags into the drop field. Set the amount you want to carry. On later visits, Restock opens when the merchant can help fill a shortage. Review the quantity and exact cost, then choose **Buy** or **Skip**. Check **Automatic Purchase** on an item to buy its shortage on future visits without confirmation. This choice is saved per item and character.
 
 Purchases recheck stock, bundle size, safe bag space, targets, money and price. They wait for observed bag and money changes before continuing. Unknown prices, extended/currency costs and ambiguous offers stay manual; bundles never round above a target. **Stop**, closing the review/merchant, combat, a game error or unconfirmed purchase stops future requests. A sent purchase may still finish. Empty specialty-bag slots are excluded conservatively; unlocked partial stacks can still be filled.
+
+The completion message shows confirmed purchases and any remaining shortage. The offer rows explain limits such as bundles, vendor stock or bag space.
 
 ### Route recipes and intermediate materials
 

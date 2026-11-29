@@ -1,5 +1,17 @@
 # Forever Suite feature plan
 
+## Restock and character roster polish
+
+Report confirmed purchases and any remaining shortage after Restock. Explain when a bundle, vendor stock or available bag space limits a purchase. Offer the character sort choices in a dropdown, including **Rested XP %** with comparable percentages highest first.
+
+## Honor and reputation placement
+
+Keep Honor aligned when the saved Edit Mode layout loads or when Edit Mode opens. Follow a manually placed available status slot. Stack above the active progress bars when Blizzard positions the slots automatically. Apply the selected Suite size to the slot's Edit Mode preview.
+
+## Endgame talent refresh — November 28, 2026
+
+Match all 45 level-60 builds published in the 27 Icy Veins Forever spec guides. Update the relevant points and add a Protection Warrior dungeon option. Keep the existing preset IDs so saved references continue to resolve.
+
 ## Missing Buffs global cooldown
 
 Show the spell's active cooldown, including the global cooldown, on clickable Missing Buffs spell reminders outside combat. Keep aura expiry in the separate number.

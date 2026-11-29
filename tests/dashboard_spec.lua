@@ -159,6 +159,15 @@ equal(#dashboard:Rows({ secret = true }, "name"), 0, "restricted queries never r
 equal(dashboard:Rows("", "money")[1].name, "Main Oak", "money sort places highest known balance first")
 equal(dashboard:Rows("", "level")[1].name, "Alt Pine", "level sort orders observed levels")
 equal(dashboard:Rows("", "at")[1].name, "Main Oak", "updated sort orders actual capture dates")
+characters.alt.profile.restedXP.xpMax = 400
+characters.small = { name = "Small", region = 110, profile = { restedXP = { amount = 1, xpMax = 400, at = 890 } } }
+characters.capped = { name = "Capped", region = 110, profile = { restedXP = { maxLevel = true, at = 890 } } }
+local byRested = dashboard:Rows("", "restedPercent")
+equal(byRested[1].guid, "Player-Main", "rested sort places the highest available percent first")
+equal(byRested[2].guid, "small", "a positive fraction sorts ahead of zero percent")
+equal(byRested[3].guid, "alt", "recorded zero sorts ahead of unknown and max-level percentages")
+equal(byRested[4].guid, "capped", "max-level and unknown percentages sort at the end by name")
+characters.alt.profile.restedXP.xpMax, characters.small, characters.capped = nil, nil, nil
 GetCurrentRegion = function() return { secret = true } end
 equal(#dashboard:Rows("", "name"), 0, "unknown region never reuses another scope")
 GetCurrentRegion = function() return 110 end
@@ -176,6 +185,19 @@ equal(dashboard.pageLabel:GetText(), "1 / 3", "larger rosters use bounded dashbo
 dashboard.next.OnClick(); dashboard.next.OnClick(); dashboard.next.OnClick()
 equal(dashboard.page, 3, "pagination clamps to the final page")
 dashboard.previous.OnClick(); equal(dashboard.page, 2, "previous page exposes earlier characters")
+local originalMenu = Suite.Menus.CreateContextMenu
+local choices = {}
+Suite.Menus.CreateContextMenu = function(owner, build)
+    equal(owner, dashboard.sortButton, "character sort menu anchors to its dropdown")
+    build(owner, { CreateRadio = function(_, label, checked, select) choices[label] = { checked = checked, select = select } end })
+end
+dashboard.sortButton.OnClick()
+Suite.Menus.CreateContextMenu = originalMenu
+equal(choices.Name.checked(), true, "dropdown marks the current sort")
+choices["Rested XP %"].select()
+equal(dashboard.page, 1, "selecting a sort returns to the first character page")
+equal(choices["Rested XP %"].checked(), true, "dropdown selects Rested XP percentage directly")
+equal(dashboard.sortButton.label:GetText(), "Sort: Rested XP %", "dropdown shows the selected sort")
 dashboard.search:SetText("mining"); dashboard.search.OnTextChanged(dashboard.search)
 equal(#dashboard.rows, 1, "view search filters the visible roster")
 equal(dashboard.buttons[1].name:GetText(), "Alt Pine", "row displays the recorded full name")
@@ -295,6 +317,7 @@ do
     UnitGUID = function() return "Player-Other" end
     equal(MainRest().estimate, 15000, "eight hours in a rested area adds 5% of the level requirement")
     equal(snapshot.amount, 10000, "estimates never replace confirmed XP")
+    equal(dashboard:Rows("main", "restedPercent")[1].restedPercent, 15, "rested sorting uses the displayed offline estimate")
     local function MainButton()
         dashboard:Render()
         for _, button in ipairs(dashboard.buttons) do

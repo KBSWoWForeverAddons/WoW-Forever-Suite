@@ -1002,7 +1002,7 @@ do
         equal(planner.guideDB.starter,nil,token.." restricted preset identity rejects saved guide")
         Suite.db.talentPlannerFullBuild=false
     end
-    equal(count,71,"all 71 sourced leveling and PvE variants are covered")
+    equal(count-levelingCount,45,"all 45 sourced endgame variants are covered")
     equal(levelingCount,27,"all 27 Forever talent specs have leveling paths")
     equal(worldCount,3,"three world/PvP variants are not mislabeled as PvE")
     planner:CloseStarterPanel(); planner:StopGuide()

@@ -1,5 +1,13 @@
 # WoW Forever addon development reference
 
+## Restock and character roster polish
+
+Restock counts purchases after observed bag and money changes. It summarizes completed purchases and the remaining shortage against the selected targets. Vendor rows explain partial stock and bag-space limits while keeping eligible quantities selectable. The character dropdown sorts using the same rested percentage calculation as the visible label, including offline estimates. It compares percentages before display rounding and places missing values and max-level characters after comparable records.
+
+## Endgame talent refresh — November 28, 2026
+
+The 45 endgame exports match the ranks displayed in the guides and fit the spell IDs and rank limits in the current Icy Veins class calculators. The Balance endgame and leveling presets use their distinct updated 51-point exports and keep their original IDs. Protection Warrior adds its dungeon variant under a new ID. The existing live-tree validation still governs previews, copying, and learning. See the [preset source inventory](talent-preset-sources.md).
+
 ## Missing Buffs global cooldown
 
 The existing spell cooldown update event refreshes the swipe on clickable self and group spells. It passes the native duration to the widget with the global cooldown included. The numeric fallback uses readable spell timing. Combat reminders and procs continue to use the spell's own cooldown.
@@ -29,6 +37,10 @@ The November 27 level-2 capture shows a paid bank slot blocked in Blizzard's con
 ## Recipe right-click blocked action
 
 The November 26 recurrence reaches Blizzard's normal bag right-click handler. That handler passes both the item's bag and slot and the native bank's active type into UseContainerItem. The stack identifies where the call was blocked. The flushed log starts after the reload and lacks the first taint in the failing session. Diagnostic procedure and capture times are recorded in testing.md.
+
+The November 28 log captures the failure itself. Immediately before the block it names the native `BankPanel` at `BankFrameTemplates.lua:869`. In the cached source this line returns the panel's `bankType`, which the bag click forwards to `UseContainerItem` at `ContainerFrame.lua:1611`. The player confirmed they had just closed the live bank. The native getter checks the child panel's local `IsShown()` state. Closing the parent bank window leaves that child state and the saved bank type available to the next right-click. The initiating taint remains undetermined. The read-only field check in testing.md distinguishes taint introduced during bank opening or use from taint introduced during close. Suite does not assign the native panel's `bankType` or replace the bag click handler. The review preserved the trace and left runtime code untouched.
+
+A second capture confirms five blocks through the same native handler and `issecurevariable(BankPanel, "bankType")` returned false with Suite attribution afterward. The player used Shift+B. The account binding maps Shift+B to the named button that runs `OfflineBank:Toggle()`, also used by `/wfs bank`. With the live bank open the toggle captures a snapshot and calls `HideUIPanel(BankFrame)`. With the live bank closed it toggles the separate saved viewer. The saved viewer already existed before the first block. The panel manager logged reads of its global name during secure-called special-window cleanup. The first write to the live bank field remains unconfirmed.
 
 ## Fishing poles and weapon reminders
 
@@ -68,7 +80,9 @@ The Profiles page puts copy controls above selected-profile management. The copy
 
 ## Honor at level 60
 
-The optional Suite Honor bar displays Forever's spendable Honor currency (1792) using the client's balance and cap. It anchors to an unused native progress slot or above occupied slots when needed. It uses Suite's progress panel, sizing and segment settings. Currency updates refresh the owned bar in combat, while frame creation and placement wait until combat ends.
+The optional Suite Honor bar displays Forever's spendable Honor currency (1792) using the client's balance and cap. It uses Suite's progress panel, sizing and segment settings. Currency updates refresh the owned bar in combat, while frame creation and placement wait until combat ends.
+
+November 28. Wait for the native Edit Mode layout before placing Honor. A preview can show an empty progress slot, so choose by active and pending bar assignments. Honor follows the native anchor of a manually placed empty slot. With automatic positioning, it aligns above the active progress stack to avoid a stale anchor on the hidden slot. The Suite custom dimensions also apply to the empty slot's Edit Mode outline. Blizzard retains ownership of native anchors, visibility and saved layouts.
 
 ## Book of Aquor quest item
 
