@@ -679,6 +679,125 @@ do
     equal(coating.item.id, 9001, "selected carried oil supplies a coating reminder")
     equal(extra:CoatingClick(coating), true, "coating click revalidates current inventory")
     equal(coating.spell.icon, 777, "coatings resolve the native item icon instead of relying on scanner-only metadata")
+    do
+        local globals = { "ActionButton1", "ActionButton2", "ActionButton3", "GetActionInfo", "GetBindingKey",
+            "GetBindingAction", "GetMacroInfo", "C_ActionBar", "C_PaperDollInfo" }
+        local saved = {}; for _, key in ipairs(globals) do saved[key] = _G[key] end
+        local oldSlot, oldLabels = weapons[17], buffs.bindingLabels
+        local oldItemCooldown, oldItemSpell = C_Item.GetItemCooldown, C_Item.GetItemSpell
+        local oldSpellCooldown = C_Spell.GetSpellCooldown
+        C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function() return nil end }
+        weapons[17] = 50
+        Suite.macroDB.entries[2] = { recipe = "offhand", item = 9001 }
+        for index = 1, 3 do
+            _G["ActionButton" .. index] = { action = index, bindingAction = "ACTIONBUTTON" .. index, IsVisible = function() return true end }
+        end
+        GetActionInfo = function(slot)
+            if slot == 1 then return "item", 9001 end
+            if slot == 2 or slot == 3 then return "macro", slot end
+        end
+        GetBindingKey = function(command) return command:match("^ACTIONBUTTON([123])$") end
+        GetBindingAction = function(key) return "ACTIONBUTTON" .. key end
+        GetMacroInfo = function(index)
+            return "Coating", nil, "#showtooltip\n/use [nocombat] item:9001\n/use [nocombat] " .. (index + 14)
+        end
+        local itemDuration, spellDuration, actionDuration = 1.5, 1.25, {}
+        C_Item.GetItemCooldown = function(id)
+            equal(id, 9001, "item cooldown queries use the coating's item ID")
+            return clock, itemDuration, true
+        end
+        C_Item.GetItemSpell = function() return "Coating", 9876 end
+        C_Spell.GetSpellCooldown = function(id)
+            if id == 61304 or id == 9876 then
+                return { startTime = clock, duration = id == 61304 and 1.5 or spellDuration, isOnGCD = true }
+            end
+        end
+        buffs.events:OnEvent("ACTIONBAR_SLOT_CHANGED"); buffs:Refresh()
+        local _, main = Find("coating", "MH")
+        local _, off = Find("coating", "OH")
+        equal(main.bindingLabel.text, "2", "main hand shows its own coating macro shortcut")
+        equal(off.bindingLabel.text, "3", "off hand shows its own coating macro shortcut even when the item is shared")
+        equal(main.cooldownSwipe.timing[2], 1.5, "main-hand coating gets a cooldown swipe")
+        equal(off.cooldownSwipe.timing[2], 1.5, "off-hand coating gets a cooldown swipe")
+        local expectedSlot = 1
+        C_ActionBar = { GetActionCooldownDuration = function(slot, ignoreGCD)
+            equal(slot, expectedSlot, "the matching visible item or hand macro supplies cooldown timing")
+            equal(ignoreGCD, false, "a bound coating uses native timing including the GCD")
+            return actionDuration
+        end }
+        main.cooldownSwipe.SetCooldownFromDurationObject = function(self, value) self.native = value end
+        buffs.events:OnEvent("ACTIONBAR_UPDATE_COOLDOWN")
+        equal(main.cooldownSwipe.native, actionDuration, "native item timing animates the swipe")
+        ActionButton1.IsVisible = function() return false end
+        expectedSlot, actionDuration = 2, {}
+        buffs.events:OnEvent("ACTIONBAR_PAGE_CHANGED")
+        equal(main.cooldownSwipe.native, actionDuration, "a hand macro alone supplies native cooldown timing")
+        ActionButton1.IsVisible = function() return true end
+        main.cooldownSwipe.SetCooldownFromDurationObject = nil
+        itemDuration = 0
+        buffs.events:OnEvent("BAG_UPDATE_COOLDOWN")
+        equal(off.cooldownSwipe.timing[2], 1.25, "an item use spell supplies the swipe when the item timer is idle")
+        spellDuration = 0
+        buffs.events:OnEvent("SPELL_UPDATE_COOLDOWN")
+        equal(main.cooldownSwipe:IsShown(), false, "an unrelated GCD does not shade the main hand")
+        equal(off.cooldownSwipe:IsShown(), false, "an unrelated GCD does not shade the off hand")
+        ActionButton2.IsVisible = function() return false end
+        buffs.events:OnEvent("ACTIONBAR_PAGE_CHANGED")
+        equal(main.bindingLabel.text, "1", "the direct item binding is used when the hand-specific macro is hidden")
+        equal(off.bindingLabel.text, "3", "paging leaves the other hand's matching key intact")
+        local previousCombat, previousExpiry, previousOutgoing =
+            Suite.db.missingBuffCombat, Suite.db.missingBuffExpiry, Suite.db.missingBuffOutgoing
+        local sampledAt = clock
+        C_PaperDollInfo.GetTemporaryEnchantmentInfo = function(slot)
+            local initial = slot == 16 and 1750 or 5250
+            return { hasExpirationTime = true, remainingTimeMs = math.max(0, initial - (clock - sampledAt) * 1000) }
+        end
+        Suite.db.missingBuffCombat, Suite.db.missingBuffExpiry, Suite.db.missingBuffOutgoing = true, true, false
+        buffs:Refresh()
+        _, main = Find("coating", "MH"); _, off = Find("coating", "OH")
+        equal(main.countdown.text, "1", "main-hand countdown truncates fractional seconds like the native buff frame")
+        equal(off.countdown.text, "5", "off-hand countdown truncates its own fractional seconds")
+        equal(buffs.expiryTimer.delay, 0.25, "the next redraw is scheduled at the next whole-second boundary")
+        SetCombat(true); extra:RefreshCombat()
+        for index, normal in ipairs({ main, off }) do
+            local passive = extra.combatButtons[index]
+            equal(passive.entry.hand, normal.entry.hand, "weapon reminders keep the same left-to-right order")
+            equal(passive.point[4], normal.point[4], "both weapon hands keep their horizontal position in combat")
+            equal(passive.point[5], normal.point[5], "both weapon hands stay immediately under the title")
+            equal(passive.bindingLabel.text, normal.bindingLabel.text, "shared layout preserves the hand shortcut")
+            equal(passive.countdown.text, normal.countdown.text, "weapon expiry countdowns agree in and out of combat")
+        end
+        SetCombat(false); extra:RefreshCombat()
+        clock = sampledAt + 0.3; buffs.expiryTimer.callback()
+        equal(off.countdown.text, "4", "the off-hand label changes as soon as its next whole-second boundary passes")
+        clock = sampledAt + 1; buffs.expiryTimer.callback()
+        equal(main.countdown.text, "0", "a still-active coating can show zero whole seconds")
+        clock = sampledAt + 1.75; buffs.expiryTimer.callback()
+        equal(main.countdown.text, "", "the countdown clears at actual expiration")
+        local refresh = buffs.timer
+        equal(refresh ~= nil, true, "expiry schedules a fresh weapon check without an enchant event")
+        refresh:Cancel(); refresh.callback()
+        local missing, mainMissing = Find("coating", "MH")
+        equal(mainMissing:IsShown(), true, "a zero-duration coating remains visible as a missing reminder")
+        equal(missing.remaining, nil, "the missing reminder carries no stale expiry timer")
+        equal(mainMissing.attributes.type1, "macro", "the missing reminder can still apply the coating")
+        SetCombat(true); extra:RefreshCombat()
+        equal(extra.combatButtons[1].entry.hand, "MH", "the passive combat bar shows the expired weapon coating")
+        equal(extra.combatButtons[1].countdown.text, "", "the combat missing reminder has no expiry number")
+        SetCombat(false); extra:RefreshCombat()
+        Suite.db.missingBuffExpiry = false; buffs:Refresh()
+        equal(Find("coating", "MH") ~= nil, true, "a completed enchant is missing even with expiry warnings off")
+        equal(Find("coating", "OH"), nil, "the other hand stays covered with its expiry warning off")
+        clock = sampledAt
+        Suite.db.missingBuffCombat, Suite.db.missingBuffExpiry, Suite.db.missingBuffOutgoing =
+            previousCombat, previousExpiry, previousOutgoing
+        for _, key in ipairs(globals) do _G[key] = saved[key] end
+        C_Item.GetItemCooldown, C_Item.GetItemSpell = oldItemCooldown, oldItemSpell
+        C_Spell.GetSpellCooldown = oldSpellCooldown
+        Suite.macroDB.entries[2], weapons[17], buffs.bindingLabels = nil, oldSlot, oldLabels
+        buffs:Refresh()
+        coating = Find("coating", "MH")
+    end
     local availableOil = carried
     local oldNotices,oldNoticeTimes=buffs.notices,buffs.noticeTimes
     buffs.notices,buffs.noticeTimes={},{}
@@ -784,7 +903,8 @@ do
     equal(extra.combatFrame.backdrop,nil,"combat weapon reminders have no separate background or border")
     equal(extra.combatFrame.mouseEnabled,false,"empty weapon host passes input through")
     equal(extra.combatTitle.text,"Missing Buffs","weapon reminders share the compact floating title")
-    equal(extra.combatTitle.point[2],0,"weapon title has no horizontal offset from the shared row center")
+    equal(extra.combatTitle.point[4],0,"weapon title has no horizontal offset from the shared row center")
+    equal(extra.combatTitle.point[5],-11.5,"combat title matches the normal header center")
     local combatReads, forbidden = 0, false
     C_Secrets.ShouldSpellAuraBeSecret = function() return forbidden end
     local combatAura
@@ -797,15 +917,24 @@ do
         local oldCount = native.count
         native.count = 1
         extra:PlaceCombat()
-        local width, _, size, _, rowStride = buffs:BarLayout(1)
+        local _, _, size = buffs:BarLayout(1)
+        local _, normalCoating = Find("coating", "MH")
         SetCombat(true); extra:RefreshCombat()
-        equal(extra.combatButtons[1].point[3], -25 - rowStride,
-            "fallback reminders start below the prepared native aura rows")
+        equal(extra.combatButtons[1].entry.kind, "coating", "the weapon row is first even with fallback spells")
+        equal(extra.combatButtons[1].point[4], normalCoating.point[4],
+            "a prepared native spell slot does not shift the weapon reminder horizontally")
+        equal(extra.combatButtons[1].point[5], normalCoating.point[5],
+            "the weapon reminder stays immediately under the title despite prepared native spell slots")
         combatAura = { name = "Battle Shout", spellId = 6673, duration = 120, expirationTime = clock + 16 }
         extra:RefreshCombat()
-        equal(extra.combatButtons[1].entry.kind, "coating", "single lower-row fixture retains the actual coating reminder")
-        equal(extra.combatButtons[1].point[2], (width - size) / 2,
-            "visible weapon reminder is centered independently of reserved capacity")
+        equal(extra.combatButtons[1].entry.kind, "coating", "the weapon reminder remains visible after the spell is covered")
+        equal(extra.combatButtons[1].point[4], -size / 2, "a lone weapon reminder centers under the title")
+        equal(extra.combatButtons[1].point[5], -25, "changes to spell reminders do not move the weapon row")
+        local oldCooldown = C_Item.GetItemCooldown
+        C_Item.GetItemCooldown = function() return clock, 1.5, true end
+        buffs.events:OnEvent("BAG_UPDATE_COOLDOWN")
+        equal(extra.combatButtons[1].cooldownSwipe.timing[2], 1.5, "passive combat coatings respond to item cooldown events")
+        C_Item.GetItemCooldown = oldCooldown
         SetCombat(false); native.count = oldCount; combatAura = nil; extra:PlaceCombat()
     end
     local framesBefore, bagReadsBefore, spellReadsBefore = made, itemReads, bookReads
@@ -818,11 +947,11 @@ do
     resting=true;Suite.db.missingBuffRested=false;Suite.db.missingBuffCampfire=true
     extra:RefreshCombat()
     equal(extra.combatFrame:IsShown(),true,"secondary combat reminders remain visible in rested areas with both hiding preferences")
-    equal(extra.combatButtons[1].entry.spell.id,6673,"resting does not remove missing combat buff information")
+    equal(extra.combatButtons[2].entry.spell.id,6673,"resting does not remove missing combat buff information")
     resting=secret;extra:RefreshCombat()
     equal(extra.combatFrame:IsShown(),true,"unknown resting state cannot hide secondary combat reminders")
     resting=false;Suite.db.missingBuffCampfire=false
-    equal(extra.combatButtons[1].entry.spell.id, 6673, "selected Battle Shout is combat useful")
+    equal(extra.combatButtons[2].entry.spell.id, 6673, "selected Battle Shout is combat useful")
     do
         local own, upkeep = Suite.db.missingBuffSelf, Suite.db.missingBuffClass
         local oldClass, outgoing = units.party1.class, Suite.db.missingBuffOutgoing
@@ -862,12 +991,12 @@ do
     equal(buffs.bar:IsShown(), false, "native secure driver keeps click-action bar hidden")
     combatAura = { name = "Battle Shout", spellId = 6673, duration = 120, expirationTime = clock + 16 }
     extra:RefreshCombat(); equal(extra.combatButtons[1].entry.kind, "coating", "covered shout is suppressed while coating can remain missing")
-    local weaponWidth, _, weaponSize = buffs:BarLayout(extra.combatSlots)
-    equal(extra.combatButtons[1].point[2], (weaponWidth - weaponSize) / 2,
+    local _, _, weaponSize = buffs:BarLayout(extra.combatSlots)
+    equal(extra.combatButtons[1].point[4], -weaponSize / 2,
         "a lone ordinary reminder centers even when another ordinary slot is healthy")
     equal(extra.combatButtons[1].caption,nil,"combat weapon coating omits its old MH label")
     clock = clock + 2; extra:RefreshCombat()
-    equal(extra.combatButtons[1].entry.spell.id, 6673, "short shout warns at its fifteen-second boundary in combat")
+    equal(extra.combatButtons[2].entry.spell.id, 6673, "short shout warns at its fifteen-second boundary in combat")
     forbidden = true; local priorReads = combatReads; extra:RefreshCombat()
     equal(combatReads, priorReads, "per-spell secrecy blocks targeted aura reads")
     equal(extra.combatButtons[1].entry.kind, "coating", "restricted aura is omitted instead of invented missing")

@@ -195,6 +195,14 @@ local tops = { [tracker.NineSlice] = 700, [tracker.Header] = 600 }
 local timerBottom = 620
 equal(tops[fill.points[1][2]] + (fill.points[1][5] or 0) <= timerBottom, true,
     "fill cannot cover a same-level timer above the main header")
+local outline = skin.panels[tracker].edges
+equal(outline.TOP.points[1][2], tracker.Header, "outline follows the header when native timer padding changes")
+equal(outline.TOP.points[1][4], fill.points[1][4], "top edge aligns with the left edge of the fill")
+equal(outline.BOTTOM.points[1][2], tracker.NineSlice, "bottom edge follows the native content")
+for _, side in ipairs({ "LEFT", "RIGHT" }) do
+    equal(outline[side].points[1][2], outline.TOP, "side border begins at the header edge")
+    equal(outline[side].points[2][2], outline.BOTTOM, "side border extends to the content edge")
+end
 equal(skin.panels[first.Header].textures[1].parent, first.Header, "section panel follows native header visibility and parent")
 equal(#skin.panels[first.Header].textures, 1, "section header has only one underline")
 equal(skin.panels[first.Header].background, nil, "section header has no separate boxed background")

@@ -1,5 +1,9 @@
 # WoW Forever addon development reference
 
+## Objective tracker placement — November 29, 2026
+
+The user reported small intermittent shifts while playing. WoW can move the All Objectives header within the tracker to reserve space above it. Suite's fill already followed that header, but the outer border started at the top of the native frame. The border now follows the header and visible objective content with the fill. The collapse reminder also pauses restoration during Edit Mode and resumes on the native exit event. WoW continues to own the position and saved layout. Review used the [Forever tracker layout on build 71139](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_ObjectiveTracker/Blizzard_ObjectiveTracker.lua#L50). The cause of the intermittent movement still needs a live comparison of the header and frame position.
+
 ## Restock and character roster polish
 
 Restock counts purchases after observed bag and money changes. It summarizes completed purchases and the remaining shortage against the selected targets. Vendor rows explain partial stock and bag-space limits while keeping eligible quantities selectable. The character dropdown sorts using the same rested percentage calculation as the visible label, including offline estimates. It compares percentages before display rounding and places missing values and max-level characters after comparable records.
@@ -10,7 +14,11 @@ The 45 endgame exports match the ranks displayed in the guides and fit the spell
 
 ## Missing Buffs global cooldown
 
-The existing spell cooldown update event refreshes the swipe on clickable self and group spells. It passes the native duration to the widget with the global cooldown included. The numeric fallback uses readable spell timing. Combat reminders and procs continue to use the spell's own cooldown.
+The earlier swipe only covered spell buttons outside combat. Missing Buffs now refreshes on spell, action-bar and bag cooldown events. A matching visible action slot provides the native duration where available. Off-bar items use readable item cooldowns and the item's use spell. The global cooldown comes from that specific action, so an unrelated cooldown cannot shade a choice prompt or an action that ignores it. Missing-aura icons in combat also display the swipe and shortcut.
+
+The action-bar scan tracks spells and items separately and recognizes explicit item-and-hand coating macros. Main-hand and off-hand icons can show different keys for the same consumable, with the direct item binding used when no hand-specific key is available. Action, page, binding and macro changes refresh the labels. The APIs were checked against the [Blizzard action-bar source for Forever](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/ActionBarFrameDocumentation.lua) and [item API source](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/ItemDocumentation.lua) for build 71139. Native behavior remains to be tested.
+
+November 29 combat entry report. An action-bar refresh attempted to write the shortcut on the native expiry icon while riding into combat. The native aura provider restricts access after its initializer. Suite keeps dynamic shortcut and cooldown widgets on missing-aura icons. The expiry branch uses its existing native countdown. The substitute reproduces the forbidden text write and checks that binding and cooldown updates still reach the missing icon. [Blizzard aura frame provider](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_AuraContainer/Blizzard_AuraContainerFrameProviders.lua)
 
 ## Mail Deadlines scrolling
 
@@ -53,6 +61,12 @@ The imbue menu has a stable anchor that follows the current weapon reminder when
 ## Shared Missing Buffs position
 
 Interpret the existing saved center as the center of a one-row bar. Place each reminder host from that reference row's top edge, and account for preview height when saving a drag. Normal and combat bars can have different heights while keeping one origin. Combat reminder visuals continue to use the native aura renderer.
+
+The November 29 screenshots showed visible weapons below a blank combat row reserved for hidden spell auras. The two modes now center the title and weapon row at common offsets. When combat reminders are enabled, visible weapons use the first row, ordinary spell reminders follow, and matching prepared aura families use the same reserved slots in both modes. A standalone spacer offsets the native host by the number of visible ordinary rows. Combat updates resize that spacer, so positioning requires no native visibility reads or anchor writes. Ordinary icons keep their visible keybinds, cooldown swipes and expiry numbers.
+
+The November 29 timer comparison showed the same coatings displayed as 2 and 6 in Suite and 1 and 5 in the buff frame. The Forever 71139 buff frame formats fractional seconds with an integer format. Suite now truncates its displayed seconds and schedules the next redraw at the lower whole-second boundary. The expiry deadline stays precise. [Blizzard time formatter](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_SharedXML/TimeUtil.lua#L432) · [Forever client strings](https://wago.tools/db2/GlobalStrings/csv?build=1.60.1.71139)
+
+After the player reported both hand reminders briefly disappearing, code review found that the countdown stopped at zero without queuing a new out-of-combat scan. The deadline now coalesces a normal refresh. A readable finite enchant with zero milliseconds left counts as missing even when expiry warnings are disabled. The substitute tests cover the transition with no enchant event. The native reason for the original delay remains unconfirmed.
 
 Keybind labels read the public spell, slot and binding of visible Blizzard action buttons. Ordinary missing icons share the existing key abbreviation logic. Combat reminders only display the shortcut.
 

@@ -22,6 +22,12 @@ local function Collapsed(frame)
     local value = frame:IsCollapsed()
     if Boolean(value) then return value end
 end
+local function Editing()
+    local editor = EditModeManagerFrame
+    if not Usable(editor) or type(editor.IsEditModeActive) ~= "function" then return false end
+    local active = editor:IsEditModeActive()
+    return Boolean(active) and active
+end
 
 function State:Cancel()
     self.work = nil
@@ -62,7 +68,8 @@ end
 
 function State:Refresh()
     self:Cancel()
-    if not Enabled() then return end
+    -- Blizzard temporarily expands the tracker so it can be moved in Edit Mode.
+    if not Enabled() or Editing() then return end
     if InCombatLockdown() then
         Suite.AfterCombat("questTrackerState", function() self:Refresh() end)
         return
@@ -81,7 +88,7 @@ function State:Refresh()
 end
 
 function State:Queue()
-    if not Enabled() or self.writing then return end
+    if not Enabled() or self.writing or Editing() then return end
     if InCombatLockdown() then
         self:Cancel()
         Suite.AfterCombat("questTrackerState", function() self:Refresh() end)
@@ -101,12 +108,23 @@ function State:Apply()
     self:Cancel()
     Suite.pending.questTrackerState = nil
     if self.events then self.events:UnregisterAllEvents() end
-    if not Enabled() then return end
+    if not Enabled() then
+        if self.editModeRegistered then
+            EventRegistry:UnregisterCallback("EditMode.Exit", self)
+            self.editModeRegistered = nil
+        end
+        return
+    end
     Suite.AfterCombat("questTrackerState", function()
         if not Enabled() then return end
         if not self.events then
             self.events = CreateFrame("Frame")
             self.events:SetScript("OnEvent", function() self:Queue() end)
+        end
+        if not self.editModeRegistered and EventRegistry and type(EventRegistry.RegisterCallback) == "function"
+            and type(EventRegistry.UnregisterCallback) == "function" then
+            EventRegistry:RegisterCallback("EditMode.Exit", self.Queue, self)
+            self.editModeRegistered = true
         end
         for _, event in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
             self.events:RegisterEvent(event)

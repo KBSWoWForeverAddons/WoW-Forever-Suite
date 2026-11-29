@@ -1,5 +1,6 @@
 local _, Suite = ...
 local Money = { hooked = {} }
+local neutralName = { 0.88, 0.91, 0.93 }
 Suite.BagMoney = Money
 table.insert(Suite.modules, Money)
 
@@ -56,7 +57,7 @@ function Money:Summary()
                 if guid == current then amount = Call(GetMoney) else amount = profile.money end
                 if Integer(amount, 1000000000000) then
                     rows[#rows + 1] = { guid = guid, name = Text(character.fullName) and character.fullName or character.name,
-                        money = amount, current = guid == current }
+                        class = character.class, money = amount, current = guid == current }
                     total = total + amount
                 else missing = missing + 1 end
             end
@@ -97,7 +98,8 @@ function Money:Tooltip(owner)
     GameTooltip:SetOwner(owner, "ANCHOR_TOP")
     GameTooltip:AddLine("Account money · " .. summary.ruleset, 0.41, 0.84, 0.75)
     for _, row in ipairs(summary.rows) do
-        GameTooltip:AddDoubleLine(row.name .. (row.current and " (You)" or ""), self:Format(row.money), 0.88, 0.91, 0.93, 1, 1, 1)
+        local r, g, b = Suite.CharacterDashboard:ClassColor(row.class, neutralName)
+        GameTooltip:AddDoubleLine(row.name .. (row.current and " (You)" or ""), self:Format(row.money), r, g, b, 1, 1, 1)
     end
     GameTooltip:AddLine(" ")
     GameTooltip:AddDoubleLine("Recorded total", self:Format(summary.total), 0.41, 0.84, 0.75, 1, 1, 1)

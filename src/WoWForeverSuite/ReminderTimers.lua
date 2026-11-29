@@ -18,9 +18,29 @@ local function CooldownDuration(id, actionSlot, ignoreGCD)
         local ok, duration = pcall(C_ActionBar.GetActionCooldownDuration, actionSlot, ignoreGCD)
         if ok and Suite.IsReadable(duration) and duration then return duration end
     end
-    if not C_Spell or type(C_Spell.GetSpellCooldownDuration) ~= "function" then return end
+    if not id or not C_Spell or type(C_Spell.GetSpellCooldownDuration) ~= "function" then return end
     local ok, duration = pcall(C_Spell.GetSpellCooldownDuration, id, ignoreGCD)
     if ok and Suite.IsReadable(duration) then return duration end
+end
+
+local function TimeLeft(start, duration, rate)
+    local now = GetTime()
+    return Number(now) and start + duration / rate > now
+end
+
+local function ItemCooldown(itemID)
+    if not C_Item or type(C_Item.GetItemCooldown) ~= "function" then return end
+    local ok, start, duration, enabled = pcall(C_Item.GetItemCooldown, itemID)
+    if ok and Suite.IsReadable(enabled) and (enabled == true or enabled == 1)
+        and Number(start) and Number(duration) and duration > 0 and TimeLeft(start, duration, 1) then
+        return start, duration, 1
+    end
+end
+
+local function ItemSpell(itemID)
+    if not C_Item or type(C_Item.GetItemSpell) ~= "function" then return end
+    local ok, _, id = pcall(C_Item.GetItemSpell, itemID)
+    if ok and Number(id) and id > 0 and id ~= GLOBAL_COOLDOWN then return id end
 end
 
 function Timers:SpellCooldown(id, onGCD, cooldownEvent, includeGCD)
@@ -42,8 +62,7 @@ function Timers:SpellCooldown(id, onGCD, cooldownEvent, includeGCD)
             return
         end
     end
-    local now = GetTime()
-    if Number(now) and start + duration / rate > now then return start, duration, rate end
+    if TimeLeft(start, duration, rate) then return start, duration, rate end
 end
 
 function Timers:ActiveSpellCooldown(id, onGCD, widget, actionSlot, actionOnGCD)
@@ -118,31 +137,43 @@ function Timers:Swipe(owner, start, duration, rate)
     end
 end
 
-function Timers:UpdateCooldown(owner, spellID, onGCD, cooldownEvent, rebind, actionSlot, includeGCD)
+function Timers:UpdateCooldown(owner, spellID, onGCD, cooldownEvent, rebind, actionSlot, includeGCD, itemID)
     local swipe = owner.cooldownSwipe
-    if spellID and swipe.SetCooldownFromDurationObject then
-        if swipe.spellID == spellID and swipe.actionSlot == actionSlot and swipe.includeGCD == includeGCD
+    local start, duration, rate, itemSpell, native
+    if (spellID or itemID) and swipe.SetCooldownFromDurationObject then
+        if swipe.spellID == spellID and swipe.itemID == itemID and swipe.actionSlot == actionSlot and swipe.includeGCD == includeGCD
             and not cooldownEvent and not rebind then return end
-        -- Pass the spell's selected cooldown directly to the native widget.
-        local duration = CooldownDuration(spellID, actionSlot, not includeGCD)
-        if duration and pcall(swipe.SetCooldownFromDurationObject, swipe, duration, true) then
-            swipe.spellID = spellID
-            swipe.actionSlot = actionSlot
-            swipe.includeGCD = includeGCD
-            swipe.start, swipe.duration, swipe.rate = nil, nil, nil
-            swipe:Show()
-            return
+        -- The native action knows whether the item participates in the GCD.
+        native = CooldownDuration(spellID, actionSlot, not includeGCD)
+    end
+    if itemID and not native then
+        start, duration, rate = ItemCooldown(itemID)
+        if not start then
+            itemSpell = ItemSpell(itemID)
+            if swipe.SetCooldownFromDurationObject then native = CooldownDuration(itemSpell, nil, not includeGCD) end
         end
     end
-    if swipe.spellID then
-        swipe.spellID, swipe.actionSlot, swipe.includeGCD = nil, nil, nil
+    if native and pcall(swipe.SetCooldownFromDurationObject, swipe, native, true) then
+        swipe.spellID, swipe.itemID, swipe.actionSlot, swipe.includeGCD = spellID, itemID, actionSlot, includeGCD
+        swipe.start, swipe.duration, swipe.rate = nil, nil, nil
+        swipe:Show()
+        return
+    end
+    if swipe.spellID or swipe.itemID then
+        swipe.spellID, swipe.itemID, swipe.actionSlot, swipe.includeGCD = nil, nil, nil, nil
         swipe:Hide()
     end
-    self:Swipe(owner, self:SpellCooldown(spellID, onGCD, cooldownEvent, includeGCD))
+    if itemID and native then
+        start, duration, rate = ItemCooldown(itemID)
+        if not start then itemSpell = itemSpell or ItemSpell(itemID) end
+    end
+    if not start then start, duration, rate = self:SpellCooldown(spellID or itemSpell, onGCD, cooldownEvent, includeGCD) end
+    self:Swipe(owner, start, duration, rate)
 end
 
 function Timers:Expiry(owner, remaining)
-    local seconds = remaining and remaining > 0 and math.ceil(remaining)
+    -- Blizzard's buff frame formats fractional seconds as a whole number.
+    local seconds = remaining and remaining > 0 and math.floor(remaining)
     owner.countdown:SetText(seconds and tostring(seconds) or "")
-    if seconds then return math.max(0.02, remaining - seconds + 1) end
+    if seconds then return math.max(0.02, remaining - seconds) end
 end

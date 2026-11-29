@@ -1,7 +1,7 @@
 local Suite, equal, Frame, SetCombat = ...
 local state = Suite.QuestTrackerState
 local saved = { db = Suite.db, char = WoWForeverSuiteCharDB, tracker = ObjectiveTrackerFrame,
-    timer = C_Timer, pending = Suite.pending }
+    timer = C_Timer, pending = Suite.pending, editor = EditModeManagerFrame, registry = EventRegistry }
 local timers, writes = {}, 0
 Suite.db, Suite.pending, WoWForeverSuiteCharDB = Suite.InitializeDB(nil), {}, {}
 C_Timer = { NewTimer = function(_, callback)
@@ -117,7 +117,37 @@ Suite.db.questTrackerRemember = true; state:Apply()
 equal(type(Suite.pending.questTrackerState), "function", "enabling in combat defers setup")
 LeaveCombat()
 equal(ObjectiveTrackerFrame.collapsed, false, "combat-deferred enable preserves choice")
+
+local editMode = false
+EditModeManagerFrame = { IsEditModeActive = function() return editMode end }
+local callbacks = {}
+EventRegistry = {
+    RegisterCallback = function(_, event, callback, owner)
+        callbacks[event] = function() callback(owner) end
+    end,
+    UnregisterCallback = function(_, event) callbacks[event] = nil end,
+}
+state:Apply()
+tracker = ObjectiveTrackerFrame
+tracker.Header.MinimizeButton:OnClick()
+state:Queue() -- Work can already be pending when the player enters Edit Mode.
+editMode = true
+tracker:SetCollapsed(false)
+Flush()
+equal(tracker.collapsed, false, "Edit Mode expansion survives pending collapse restoration")
+equal(WoWForeverSuiteCharDB.questTrackerCollapsed, true, "temporary expansion keeps the player's choice")
+tracker:Update()
+state.events:OnEvent("PLAYER_ENTERING_WORLD")
+equal(#timers, 0, "native updates do not queue collapse restoration while editing")
+state:Apply()
+equal(tracker.collapsed, false, "reapplying settings during Edit Mode leaves the tracker expanded")
+editMode = false
+callbacks["EditMode.Exit"]()
+Flush()
+equal(tracker.collapsed, true, "leaving Edit Mode resumes saved collapse restoration")
 Suite.db.questTrackerRemember = false; state:Apply(); Flush()
+equal(callbacks["EditMode.Exit"], nil, "disabled persistence unsubscribes from Edit Mode exit")
 Suite.db, Suite.pending, WoWForeverSuiteCharDB = saved.db, saved.pending, saved.char
 ObjectiveTrackerFrame, C_Timer = saved.tracker, saved.timer
+EditModeManagerFrame, EventRegistry = saved.editor, saved.registry
 Combat(false)

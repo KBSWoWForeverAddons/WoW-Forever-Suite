@@ -119,7 +119,7 @@ local function BackgroundLayer(parent)
     layer:EnableMouse(false)
     return layer
 end
-local function AnchorEdge(edge, target, side, left, right)
+local function AnchorEdge(edge, target, side, left, right, bottom)
     edge:ClearAllPoints()
     if side == "TOP" or side == "BOTTOM" then
         edge:SetHeight(1)
@@ -129,7 +129,7 @@ local function AnchorEdge(edge, target, side, left, right)
         local offset = side == "LEFT" and left or right
         edge:SetWidth(1)
         edge:SetPoint("TOP" .. side, target, "TOP" .. side, offset, 0)
-        edge:SetPoint("BOTTOM" .. side, target, "BOTTOM" .. side, offset, 0)
+        edge:SetPoint("BOTTOM" .. side, bottom or target, "BOTTOM" .. side, offset, 0)
     end
 end
 function Skin:Panel(parent, target, header, pass)
@@ -159,15 +159,21 @@ function Skin:Panel(parent, target, header, pass)
         -- Reuse the same outline for empty/full contents; native anchors stay untouched.
         local left, right = 0, 0
         if not header and target == parent.Header then left, right = -30, 5 end
+        local topLeft, topRight = left, right
+        if fillTop == parent.Header then topLeft, topRight = -30, 5 end
         if panel.background then
             panel.background:ClearAllPoints()
             -- Native timers reserve space above All Objectives within NineSlice.
-            -- Never paint that area, even when timer/fill strata and levels tie.
-            panel.background:SetPoint("TOPLEFT", fillTop, "TOPLEFT", fillTop == parent.Header and -30 or left, 0)
+            -- Keep the Suite fill and outline aligned below that space.
+            panel.background:SetPoint("TOPLEFT", fillTop, "TOPLEFT", topLeft, 0)
             panel.background:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", right, 0)
         end
-        for side, edge in pairs(panel.edges) do
-            AnchorEdge(edge, target, side, left, right)
+        local edges = panel.edges
+        AnchorEdge(edges.BOTTOM, target, "BOTTOM", left, right)
+        if not header then
+            AnchorEdge(edges.TOP, fillTop, "TOP", topLeft, topRight)
+            AnchorEdge(edges.LEFT, edges.TOP, "LEFT", 0, 0, edges.BOTTOM)
+            AnchorEdge(edges.RIGHT, edges.TOP, "RIGHT", 0, 0, edges.BOTTOM)
         end
     end
     panel.seen = pass

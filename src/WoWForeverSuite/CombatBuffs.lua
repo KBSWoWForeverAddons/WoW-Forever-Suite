@@ -249,7 +249,7 @@ function Combat:Visuals(record, display, tooltip)
     local chip, plate, icon = self:Chip(display, record, record.cell)
     local title = Label(display, "Missing Buffs", 10)
     title:SetTextColor(0.88, 0.91, 0.93)
-    title:SetPoint("TOP", self.frame, "TOP", 0, -6)
+    title:SetPoint("CENTER", self.origin, "TOP", 0, -11.5)
     return { display = display, tooltip = tooltip, chip = chip, plate = plate, icon = icon, name = Label(tooltip, "") }
 end
 
@@ -278,6 +278,8 @@ function Combat:PreparePresence(record, row, member)
         row.presence = container
         local art = self:Visuals(record, MissingClip(row.display, container, cell), MissingClip(row.tooltip, container, cell))
         row.missingArt = art
+        -- Live shortcuts and swipes belong to the missing-aura display.
+        -- The expiry display uses restricted duration text to drive its clip.
         local plate = art.plate
         plate.icon = art.icon
         Timers:Create(plate)
@@ -325,8 +327,8 @@ function Combat:PrepareExpiry(record, row, member)
                 gate:SetWordWrap(false)
                 gate:SetAlpha(0)
                 button:SetDurationText(gate, { textFormatter = row.formatter })
-                -- These masks anchor to the native gate at creation. Their
-                -- artwork and labels belong to Suite and can be updated later.
+                -- Anchor to the native gate in the initializer. The engine
+                -- owns the countdown after the aura provider restricts access.
                 row.expiryArt = self:Visuals(record, WarningClip(PresentClip(row.display, container), gate),
                     WarningClip(PresentClip(row.tooltip, container), gate))
                 if type(button.SetDurationCooldown) == "function" then
@@ -429,7 +431,6 @@ function Combat:Build(descriptor, size, index, signature)
             end
             self:PreparePresence(record, row, member)
             PlaceArt(row.missingArt, member, record, index)
-            Suite.MissingBuffs:Hotkey(row.cooldownPlate, member.spellID or descriptor.spell.id)
             row.unit, row.ids = member.unit, member.ids
             local expiry = false
             if member.warning > 0 and not self.soonUnavailable then
@@ -444,6 +445,7 @@ function Combat:Build(descriptor, size, index, signature)
                     self.expiryFailure = Read(reason, "string") and reason:sub(1, 240) or "Native expiry binding unavailable"
                 end
             end
+            Suite.MissingBuffs:Hotkey(row.cooldownPlate, member.spellID or descriptor.spell.id)
             if row.expiryArt then
                 row.expiryArt.display:SetShown(expiry)
                 row.expiryArt.tooltip:SetShown(expiry)
@@ -465,28 +467,36 @@ end
 
 function Combat:Place()
     if not self.frame or InCombatLockdown() then return end
-    -- Weapon/fallback reminders occupy their own independently centered row.
+    local buffs = Suite.MissingBuffs
     local total = self.count or 0
-    local width, height, size, stride, rowStride = Suite.MissingBuffs:BarLayout(total)
+    local width, height, size, _, rowStride = buffs:BarLayout(total)
     if total > 0 and self.records[self.order[1]].size ~= size then self:Prepare(); return end
+    self.rowStride = rowStride
+    local scale = buffs:DisplayOptions()
+    self.frame:SetScale(scale)
     self.frame:SetSize(width, height)
     for index, key in ipairs(self.order or {}) do
         local record = self.records[key]
-        local slot = index - 1
-        local row = math.floor(slot / 8)
-        local rowCount = math.min(8, total - row * 8)
-        local rowWidth = rowCount * stride - 9
-        local cellX, cellY = (width - rowWidth) / 2 + slot % 8 * stride, -25 - row * rowStride
+        local cellX, cellY = buffs:IconOffset(index, total, size, 0)
         record.cell:ClearAllPoints()
-        record.cell:SetPoint("TOPLEFT", self.frame, "TOPLEFT", cellX, cellY)
+        record.cell:SetPoint("TOPLEFT", self.frame, "TOP", cellX, cellY)
     end
-    Suite.MissingBuffs:Place(self.frame)
+    buffs:Place(self.origin)
+    self.origin:SetHeight(1 + (self.leadingRows or 0) * rowStride)
+end
+
+function Combat:SetLeadingRows(rows)
+    if not self.origin or not self.rowStride or (self.leadingRows or 0) == rows then return end
+    -- Only the ordinary spacer changes size in combat. Native aura anchors
+    -- stay fixed, and the offset depends solely on Suite's ordinary icons.
+    self.origin:SetHeight(1 + rows * self.rowStride)
+    self.leadingRows = rows
 end
 
 function Combat:Prepare()
     if InCombatLockdown() then return end
     if Suite.BuffSettings and Suite.BuffSettings.sliding then self.layoutPending = true; return end
-    self.layoutPending, self.metadataDirty, self.suspended = nil, nil, nil
+    self.layoutPending, self.metadataDirty, self.suspended, self.leadingRows = nil, nil, nil, nil
     local previousFailures = self.failed
     self.failed, self.records, self.coverage, self.order, self.count = {}, {}, {}, {}, 0
     if self.frame then self.frame:Hide() end
@@ -496,8 +506,11 @@ function Combat:Prepare()
             and Read(AuraContainerSortDirection, "table") then
             local descriptors = self:Descriptors()
             if not self.frame then
+                self.origin = CreateFrame("Frame", nil, UIParent)
+                self.origin:SetSize(1, 1); self.origin:EnableMouse(false)
                 self.frame = CreateFrame("Frame", nil, UIParent, CLIP)
                 self.frame:SetFrameStrata("MEDIUM"); self.frame:Hide(); self.frame:EnableMouse(false)
+                self.frame:SetPoint("TOP", self.origin, "BOTTOM", 0, 1)
             end
             local _, size = Suite.MissingBuffs:DisplayOptions()
             for _, descriptor in ipairs(descriptors) do
@@ -525,9 +538,10 @@ end
 function Combat:UpdateBindingLabels()
     for _, key in ipairs(self.order or {}) do
         local record=self.records[key]
-        for row, member in ipairs(record.descriptor.members) do
-            local plate=record.rangeGates[row].cooldownPlate
-            if plate then Suite.MissingBuffs:Hotkey(plate,member.spellID or record.descriptor.spell.id) end
+        for index, member in ipairs(record.descriptor.members) do
+            local row = record.rangeGates[index]
+            local id = member.spellID or record.descriptor.spell.id
+            Suite.MissingBuffs:Hotkey(row.cooldownPlate, id)
         end
     end
 end
@@ -535,9 +549,11 @@ end
 function Combat:UpdateCooldowns(cooldownEvent, rebind)
     for _, key in ipairs(self.order or {}) do
         local record = self.records[key]
-        for row, member in ipairs(record.descriptor.members) do
-            local plate = record.rangeGates[row].cooldownPlate
-            if plate then Timers:UpdateCooldown(plate, member.spellID or record.descriptor.spell.id, nil, cooldownEvent, rebind) end
+        for index, member in ipairs(record.descriptor.members) do
+            local row = record.rangeGates[index]
+            local id = member.spellID or record.descriptor.spell.id
+            local _, slot = Suite.MissingBuffs:ActionBinding(id)
+            Timers:UpdateCooldown(row.cooldownPlate, id, nil, cooldownEvent, rebind, slot, true)
         end
     end
 end
@@ -597,7 +613,7 @@ function Combat:Status()
     local labels = extra.combatSlotLabels or {}
     Suite.Print("Additional slots reserved: " .. tostring(extra.combatSlots or 0) .. "; "
         .. (#labels > 0 and table.concat(labels, ", ") or "none") .. ".")
-    Suite.Print("Layout: separate centered weapon row; native aura slots stay reserved when hidden.")
+    Suite.Print("Layout: visible weapon and fallback reminders first. Native aura slots have fixed positions.")
     if self.failure then Suite.Print("Native setup: " .. self.failure) end
     if self.expiryFailure then Suite.Print("Expiry display: " .. self.expiryFailure) end
 end

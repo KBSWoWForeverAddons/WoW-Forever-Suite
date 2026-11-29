@@ -21,7 +21,7 @@ local function Enabled() return Suite.db and Suite.db.missingBuffs == true end
 local function ActiveCombat() return Enabled() and Suite.db.missingBuffCombat == true and InCombatLockdown() end
 local function Surface(frame)
     frame:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-    frame:SetBackdropColor(0.035, 0.05, 0.065, 0.94); Suite.Theme:BuffIconBorder(frame, 0.65)
+    frame:SetBackdropColor(0.035, 0.05, 0.065, 0.94); Suite.Theme:BuffIconBorder(frame, 0.8)
 end
 local function Label(parent, size)
     local font = parent:CreateFontString(nil, "OVERLAY"); font:SetFont("Fonts\\FRIZQT__.TTF", size, "OUTLINE")
@@ -93,6 +93,7 @@ function Extra:CoatingState(record)
     if info == nil then return true end
     if not Read(info, "table") or not Read(info.hasExpirationTime, "boolean") then return end
     if not info.hasExpirationTime or not Number(info.remainingTimeMs) then return false end
+    if info.remainingTimeMs == 0 then return true end
     local seconds = info.remainingTimeMs / 1000
     if Suite.db.missingBuffExpiry and seconds <= Suite.db.missingBuffWarning then return true, seconds end
     if Suite.db.missingBuffExpiry then self:Due(seconds - Suite.db.missingBuffWarning + 0.05) end
@@ -133,6 +134,7 @@ end
 function Extra:Prepare()
     if InCombatLockdown() or not Enabled() then return end
     self.combatSlots, self.combatSlotLabels = 0, {}
+    self.combatFallback = {}
     if Suite.CombatBuffs then Suite.CombatBuffs:Prepare() end
     local buffs = Suite.MissingBuffs
     self.watches, self.coatings, self.poisons = nil, nil, nil
@@ -165,7 +167,7 @@ function Extra:Prepare()
                             local selected = Suite.db.missingBuffChoices["ROGUE:poison:" .. hand[2]]
                             for _, item in ipairs(choices) do if item.id == selected then chosen = item end end
                             chosen = chosen or choices[1]
-                            self.poisons[#self.poisons + 1] = { kind = "poison", slot = hand[1], hand = hand[4], weapon = weapon,
+                            self.poisons[#self.poisons + 1] = { kind = "poison", slot = hand[1], hand = hand[4], weapon = weapon, item = chosen,
                                 spell = { name = chosen and chosen.name or "Poison", icon = ID(chosen and chosen.icon) and chosen.icon or 132273 }, names = { hand[4] } }
                         end
                     end
@@ -223,6 +225,7 @@ function Extra:Prepare()
         for _, family in ipairs(self.watches or {}) do
             if not coverage[family.key] then
                 slots = slots + 1
+                self.combatFallback[family.key] = true
                 self.combatSlotLabels[#self.combatSlotLabels + 1] = family.spell.name
             end
         end
@@ -313,7 +316,7 @@ function Extra:BuildCombat()
     -- Independent, unprotected presentation. Never parent this to secure buff widgets.
     local frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate"); self.combatFrame = frame
     frame:SetFrameStrata("MEDIUM"); frame:EnableMouse(false)
-    local title = Label(frame, 10); title:SetPoint("TOP", 0, -6); title:SetText("Missing Buffs")
+    local title = Label(frame, 10); title:SetPoint("CENTER", frame, "TOP", 0, -11.5); title:SetText("Missing Buffs")
     self.combatTitle = title
     for index = 1, 8 do
         local button = CreateFrame("Frame", nil, frame, "BackdropTemplate"); Surface(button); button:SetSize(34, 34)
@@ -338,12 +341,7 @@ function Extra:PlaceCombat()
         else Suite.CombatBuffs:Place() end
     end
     if not self.combatFrame or InCombatLockdown() then return end
-    local native = Suite.CombatBuffs
-    local count = native and native.count or 0
-    -- Match the native host's vertical center/height without depending on its
-    -- restricted geometry. Ordinary children extend into their own lower row.
-    -- Both hosts stay independently anchored to UIParent.
-    local width, height = Suite.MissingBuffs:BarLayout(count > 0 and count or (self.combatSlots or 0))
+    local width, height = Suite.MissingBuffs:BarLayout(self.combatSlots or 0)
     self.combatFrame:SetSize(width, height)
     Suite.MissingBuffs:Place(self.combatFrame)
 end
@@ -387,13 +385,13 @@ function Extra:CombatUnits()
     end
     return result
 end
-function Extra:RefreshCombat()
-    if Suite.CombatBuffs then Suite.CombatBuffs:RefreshVisibility() end
+function Extra:RefreshCombat(event)
+    local buffs, native = Suite.MissingBuffs, Suite.CombatBuffs
     -- Range can change without aura events. Reuse the cancellable combat
     -- worker; never rebuild or inspect native aura widgets during combat.
     local group = false
-    for _, key in ipairs(Suite.CombatBuffs and Suite.CombatBuffs.order or {}) do
-        for _, member in ipairs(Suite.CombatBuffs.records[key].descriptor.members) do
+    for _, key in ipairs(native and native.order or {}) do
+        for _, member in ipairs(native.records[key].descriptor.members) do
             if member.unit ~= "player" then group = true end
         end
     end
@@ -401,20 +399,21 @@ function Extra:RefreshCombat()
         if family.catalog.group and Suite.db.missingBuffOutgoing then group = true end
     end
     if group then self:ScheduleCombat(1) end
-    if not self.combatFrame then return end
-    if not ActiveCombat() or Call(UnitIsDeadOrGhost, "player") ~= false then
-        self.combatFrame:Hide(); return
+    if not self.combatFrame or not ActiveCombat() or Call(UnitIsDeadOrGhost, "player") ~= false then
+        if self.combatFrame then self.combatFrame:Hide() end
+        if native then native:SetLeadingRows(0); native:RefreshVisibility(event) end
+        return
     end
     self.nextDue = nil
     local entries, units = {}, self:CombatUnits()
     local fishing = Suite.MissingBuffs:FishingPoleEquipped()
     for _, family in ipairs(self.watches or {}) do
         local names, remaining = {}, nil
-        local native = Suite.CombatBuffs and Suite.CombatBuffs.coverage[family.key]
+        local coveredByNative = native and native.coverage[family.key]
         for _, member in ipairs(units) do
             local catalog = family.catalog
             local selfFilter = (not catalog.group or catalog.upkeep) and Suite.db.missingBuffClass or catalog.group and Suite.db.missingBuffSelf
-            if not native and not (fishing and catalog.weapon)
+            if not coveredByNative and not (fishing and catalog.weapon)
                 and Suite.MissingBuffs:Relevant(catalog,ClassForBuffs(member.unit),family.spell.root or family.spell.id) and (member.player and selfFilter or not member.player and catalog.group and Suite.db.missingBuffOutgoing)
                 and (member.player or Call(C_Spell and C_Spell.IsSpellInRange, family.spell.id, member.unit) == true)
                 and (not Suite.MissingBuffs:PartyOnly(catalog,family.spell.root or family.spell.id) or member.party) then
@@ -437,32 +436,37 @@ function Extra:RefreshCombat()
                 if present == false then names[#names + 1] = member.name; if seconds then remaining = math.max(remaining or 0, seconds) end end
             end
         end
-        if #names > 0 then entries[#entries + 1] = { spell = family.spell, names = names, remaining = remaining } end
+        if #names > 0 then entries[#entries + 1] = { family = family, spell = family.spell, names = names, remaining = remaining } end
     end
     if not fishing then
         self:AddCoatings(entries)
         self:AddCombatPoisons(entries)
     end
+    local weapons
+    entries, weapons = buffs:CombatRowOrder(entries)
     local count = math.min(#entries, self.combatSlots or 0, 8)
-    local nativeCount = Suite.CombatBuffs and Suite.CombatBuffs.count or 0
-    local width, _, size, stride, rowStride = Suite.MissingBuffs:BarLayout(nativeCount > 0 and nativeCount or (self.combatSlots or 0))
-    local nativeRows = math.ceil(nativeCount / 8)
+    weapons = math.min(weapons, count)
+    local weaponRows = weapons > 0 and 1 or 0
+    local _, size = buffs:DisplayOptions()
     for index, button in ipairs(self.combatButtons) do
         local entry = index <= count and entries[index] or nil; button.entry = entry
-        Suite.MissingBuffs:Hotkey(button,entry and entry.spell.id)
+        Suite.MissingBuffs:UpdateButtonBinding(button)
         if entry then
-            local slot = index - 1
-            local row = math.floor(slot / 8); local rowCount = math.min(8, count - row * 8)
+            local x, y
+            if index <= weapons then x, y = buffs:IconOffset(index, weapons, size, 0)
+            else x, y = buffs:IconOffset(index - weapons, count - weapons, size, weaponRows) end
             button:SetSize(size,size)
-            button:ClearAllPoints(); button:SetPoint("TOPLEFT", (width - (rowCount * stride - 9)) / 2 + slot % 8 * stride, -25 - (nativeRows + row) * rowStride)
+            button:ClearAllPoints(); button:SetPoint("TOPLEFT", self.combatFrame, "TOP", x, y)
             button.icon:SetTexture(entry.spell.icon)
             button.countdown:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", math.max(11, math.floor(size * 0.36)), "OUTLINE")
             self:Due(Timers:Expiry(button, entry.remaining))
-            Timers:UpdateCooldown(button, entry.spell.id)
-        else
-            Timers:UpdateCooldown(button)
         end
+        Suite.MissingBuffs:UpdateButtonCooldown(button)
         button:SetShown(entry ~= nil)
+    end
+    if native then
+        native:SetLeadingRows(weaponRows + (count > weapons and 1 or 0))
+        native:RefreshVisibility(event)
     end
     self.combatFrame:SetShown(count > 0); self:Schedule()
 end
@@ -475,23 +479,31 @@ function Extra:ScheduleCombat(delay)
         end)
     end
 end
+function Extra:IsCooldownEvent(event)
+    return event == "SPELL_UPDATE_COOLDOWN" or event == "ACTIONBAR_UPDATE_COOLDOWN" or event == "BAG_UPDATE_COOLDOWN"
+end
+
+function Extra:UpdateCombatCooldowns(cooldownEvent, rebind)
+    if not ActiveCombat() then return end
+    for _, button in ipairs(self.combatButtons) do
+        if button.entry then Suite.MissingBuffs:UpdateButtonCooldown(button, cooldownEvent, rebind) end
+    end
+    if Suite.CombatBuffs then Suite.CombatBuffs:UpdateCooldowns(cooldownEvent, rebind) end
+end
+
 function Extra:OnEvent(event)
-    if event == "SPELL_UPDATE_COOLDOWN" then
-        if ActiveCombat() then
-            for _, button in ipairs(self.combatButtons) do
-                if button.entry then Timers:UpdateCooldown(button, button.entry.spell.id, nil, true) end
-            end
-            if Suite.CombatBuffs then Suite.CombatBuffs:UpdateCooldowns(true) end
-        end
+    if self:IsCooldownEvent(event) then
+        self:UpdateCombatCooldowns(true)
+        return
+    end
+    if event == "PLAYER_REGEN_DISABLED" then
+        self:Cancel(); self:RefreshCombat(event)
         return
     end
     if Suite.CombatBuffs then Suite.CombatBuffs:RefreshVisibility(event) end
     if not Enabled() then return end
     if event == "PLAYER_REGEN_ENABLED" then
         self:Cancel(); if self.combatFrame then self.combatFrame:Hide() end; return
-    end
-    if event == "PLAYER_REGEN_DISABLED" then
-        self:Cancel()
     end
     self:ScheduleCombat(0.15)
 end

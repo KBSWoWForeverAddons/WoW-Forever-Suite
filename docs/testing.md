@@ -1,5 +1,17 @@
 # Forever Suite in game testing
 
+## Account money class colors — November 29, 2026
+
+The user confirmed the class colors appeared in game. The running client build, separate bag and bank results, and the fallback for records without a class were unreported. The addon checks cover both tooltip entry points and the neutral fallback.
+
+Hover the coins in your bags and at a live personal bank. Check that the current character and recorded alts use their class colors and that a record without a class still has a readable neutral name. Check the current-character marker, coin amounts and recorded total.
+
+## Objective tracker placement — November 29, 2026
+
+The user reported that the tracker looked right after `/reload`. The installed executable is 1.60.1.71139. The running build and Interface were unreported. Edit Mode, timer transitions and longer play remain to be checked.
+
+On the development build with the Suite tracker skin and **Remember tracker collapse** enabled, minimize All Objectives and enter Edit Mode. Check that Suite leaves the tracker in the state WoW chooses for editing. Move it, save the layout and close Edit Mode. Confirm it returns to the previous minimized state. Expand it, reload and check the position again. Track and untrack objectives and compare the border with the header when a timed objective appears or disappears. The top border should stay aligned with the header and the lower border should follow the list. Record any remaining shift of the heading separately from the panel edges.
+
 ## Restock and character roster polish — November 28, 2026
 
 At a vendor that sells in bundles of five, start seven items below the target. Confirm the planned quantity is five and the summary reports five bought and two still needed because of the bundle. Check a stock-limited or space-limited offer and verify its row explains the limit. For the roster, open **Sort → Rested XP %** with confirmed, estimated, zero, max-level and unrecorded entries. Check that the highest percentages come first and that each estimate remains labeled.
@@ -12,7 +24,13 @@ Open **Endgame Builds** and compare each updated preset's 51 points with its sou
 
 ## Missing Buffs global cooldown
 
-Outside combat, show two missing spell buffs and cast one from its reminder. The other clickable spell should display a brief swipe and become ready when the global cooldown ends. An actual spell cooldown should still show the full swipe. With expiry warnings enabled, the number should continue to show time left on the active buff. Check both a self-buff and a group buff if available. In-game verification is pending.
+1. With a coating or poison selected for each hand, trigger a global cooldown while both reminders are visible. Compare each swipe with the corresponding action on the bar. Repeat in and out of combat, with a directly bound item, separate hand macros and the item off the action bar. For a positive weapon buff GCD check, use an imbue such as Rockbiter Weapon on a shaman.
+2. Bind the same coating to two explicit hand macros and verify each reminder shows its own key. Change a binding or page the bar and check that the label follows the visible action. A choice prompt without a selected item should have no swipe or key.
+3. Show both a missing spell buff and an expiring buff. Trigger an applicable global cooldown and check that the swipe ends with the action bar while the expiry number stays visible. Enable Combat Missing Buffs and ride into combat, then change stance or action-bar page. Check that missing icons keep their live shortcuts and swipes, expiring native aura warnings show the countdown, and no forbidden SetText error occurs on entry, paging or exit.
+
+November 29 mounted combat retest. After reloading the development build, the player rode into combat again and reported no Lua errors. Missing Buffs still showed keybinds and cooldown swipes. The running client build and separate taint log results were unreported.
+
+November 29 screenshot. Casting Find Treasure displayed a swipe on Find Minerals. Both weapon icons stayed bright and appeared to be Dense Sharpening Stones. Build 71139 lists a shared 1.5-second global cooldown for the tracking spells and Rockbiter Weapon. Dense Sharpening Stone has a separate one-second item cooldown and no global cooldown on its use spell. The running client build, item identity and positive item swipe test remain to be confirmed in game. [Spell cooldown data](https://wago.tools/db2/SpellCooldowns/csv?build=1.60.1.71139) · [Item effect data](https://wago.tools/db2/ItemEffect/csv?build=1.60.1.71139)
 
 ## Mail Deadlines and popup paging — November 27, 2026
 
@@ -91,6 +109,14 @@ November 27, 2026. The player confirmed that after casting Lightning Shield, rig
 ## Shared Missing Buffs position
 
 Move Missing Buffs from its appearance preview, then enter and leave combat with different numbers of visible reminders. The title and first row should start at the same height in both modes, with extra rows growing downward. Repeat at a different scale and with an existing saved position.
+
+Reproduce the two-coating screenshot with **Combat Missing Buffs** enabled. Show both hands during the expiry warning and keep them visible while entering and leaving combat. Main hand should stay on the left and both should remain centered directly beneath the title, including when the prepared spell slots are covered. Repeat with a missing spell visible and after one coating is refreshed. Check for overlap, forbidden actions and matching countdowns. The combat icons should pass clicks through.
+
+November 29 in-game retest. After reloading the development build, the player entered and left combat with both weapon reminders visible. Both icons stayed in place beneath the title and accepted clicks only outside combat. The running client build, mixed spell and weapon layout, and taint log results were unreported.
+
+Compare each weapon reminder with its matching native buff in the last few seconds. Identify the hands by tooltip if the native order differs. Both should display the same whole seconds, including zero while less than one second remains. The reminder should clear its number at expiry. In-game timer comparison after the rounding change is pending.
+
+The player reported that the main-hand and off-hand reminders briefly disappeared and then returned. Retest the transition with a selected coating in bags. Let one weapon buff expire without applying anything or changing equipment. Its number should clear and the missing reminder should stay available. Repeat with expiry warnings disabled to verify that the completed enchant still counts as missing.
 
 Bind Lightning Shield directly on a visible action bar to Ctrl+R. With the buff missing, confirm CR appears in the icon's upper-right corner outside and during combat. Press the existing binding and confirm the native bar handles the cast. Remove or change the binding, or change action-bar pages, and check that the reminder drops the old label. The combat reminder remains passive to clicks.
 
@@ -232,6 +258,8 @@ With the nearby quest-item button enabled and A Little Slime Goes a Long Way act
 ## Quick loot manual override — November 20, 2026
 
 The user confirmed Shift worked when Suite Quick loot was disabled. With the fix loaded, enable Quick loot and native Auto Loot. Loot a fresh corpse normally, then another with Shift held before interacting and through loot opening. The first should collect automatically and the second should stay manual. With native Auto Loot off, verify that unmodified loot stays manual and holding the configured modifier enables automatic loot. Repeat with a different configured modifier if available. Record the client build and any blocked actions.
+
+November 29 follow-up. The user initially reported that Shift skipped Quick loot but loot still collected at normal speed. They later confirmed Shift was working again. The trigger was unconfirmed. The installed executable was 1.60.1.71139, and the running build and Interface were unreported. If the symptom recurs, compare Shift plus direct right-click on fresh corpses with Suite Quick loot on and off. Isolate EasyFishing's Fast Loot if it happens while fishing.
 
 ## Contacts with missing realm labels — November 20, 2026
 

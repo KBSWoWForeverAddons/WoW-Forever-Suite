@@ -149,7 +149,7 @@ local function ClassName(token)
     if Table(names) and Text(names[token]) then return names[token] end
     return token:sub(1, 1) .. token:sub(2):lower()
 end
-local function ClassColor(token)
+function Dashboard:ClassColor(token, fallback)
     local color = Table(RAID_CLASS_COLORS) and Text(token, 32) and RAID_CLASS_COLORS[token]
     if Table(color) then
         local valid = true
@@ -159,7 +159,7 @@ local function ClassColor(token)
         end
         if valid then return color.r, color.g, color.b end
     end
-    return unpack(teal)
+    return unpack(fallback or teal)
 end
 function Dashboard:Enabled()
     return Suite.db and Suite.IsReadable(Suite.db.characterDashboard) and Suite.db.characterDashboard == true
@@ -502,7 +502,8 @@ function Dashboard:Render()
             button.restedXP:SetText((RestedLabel(row.restedXP)))
             button.restedAt:SetText(row.restedXP and (row.restedXP.estimate and "Offline estimate" or self:Stamp(row.restedXP.at)) or "")
             button.context:SetText(ClassName(row.class) .. "  ·  " .. row.ruleset)
-            button.name:SetTextColor(ClassColor(row.class)); button.accent:SetColorTexture(ClassColor(row.class))
+            local r, g, b = self:ClassColor(row.class)
+            button.name:SetTextColor(r, g, b); button.accent:SetColorTexture(r, g, b)
             if row.guid == self.selected then button:SetBackdropColor(0.1, 0.2, 0.21)
             else button:SetBackdropColor(0.07, 0.095, 0.11) end
         end

@@ -779,26 +779,57 @@ function Buffs:Request(entry)
     return true
 end
 
+local function CoatingMacro(index)
+    if not ID(index) or type(GetMacroInfo) ~= "function" then return end
+    local ok, _, _, body = pcall(GetMacroInfo, index)
+    if not ok or not Read(body, "string") then return end
+    -- Recognize the two explicit targets used by the Suite coating macros.
+    body = body:gsub("\r\n", "\n")
+    local tooltip = body:match("^#showtooltip([^\n]*)\n")
+    local commands = body:gsub("^#showtooltip[^\n]*\n", "")
+    local uses, conditions = commands:gsub("/use %[nocombat%] ", "/use ")
+    local item, hand = uses:match("^/use item:(%d+)\n/use (1[67])%s*$")
+    if not item then return end
+    local sameTooltip = tooltip == "" or tooltip == " item:" .. item or tooltip == " [nocombat] item:" .. item
+    return tonumber(item), tonumber(hand), sameTooltip, conditions > 0
+end
+
 function Buffs:BuildBindingLabels()
-    local labels = {}
-    if type(GetActionInfo) ~= "function" or type(GetBindingKey) ~= "function" then return labels end
+    local labels = { spell = {}, item = {}, [16] = {}, [17] = {} }
+    if type(GetActionInfo) ~= "function" then return labels end
     Suite.ActionBars:VisitButtons(function(button)
         if not Suite.IsReadable(button) or not button or Call(button.IsVisible,button) ~= true then return end
         if button.IsForbidden and Call(button.IsForbidden,button) ~= false then return end
         local slot=button.action
-        if not Number(slot) or slot < 1 or slot % 1 ~= 0 then return end
+        if not ID(slot) then return end
         local ok,kind,id=pcall(GetActionInfo,slot)
-        if not ok or not Read(kind,"string") or kind ~= "spell" or not Number(id) or labels[id] then return end
+        if not ok or not Read(kind,"string") then return end
+        local actionSlot, peacefulOnly = slot, false
+        if kind == "macro" or C_ActionBar and Call(C_ActionBar.IsMacroActionWithShowTooltip, slot) == true then
+            local name = C_ActionBar and Call(C_ActionBar.GetActionText, slot)
+            local index = Text(name) and Call(GetMacroIndexByName, name)
+            if not ID(index) then index = kind == "macro" and id or nil end
+            local sameTooltip
+            id, kind, sameTooltip, peacefulOnly = CoatingMacro(index)
+            actionSlot = sameTooltip and slot or nil
+        end
+        if not kind or not labels[kind] or not ID(id) then return end
         local command=button.bindingAction
         local key=Text(command) and Call(GetBindingKey,command)
         if not Text(key) then
             local name=Call(button.GetName,button)
-            if not Text(name) then return end
-            command="CLICK "..name..":LeftButton"
-            key=Call(GetBindingKey,command)
+            if Text(name) then
+                command="CLICK "..name..":LeftButton"
+                key=Call(GetBindingKey,command)
+            end
         end
+        local label
         if Text(key) and (type(GetBindingAction) ~= "function" or Call(GetBindingAction,key,true) == command) then
-            labels[id]=Suite.Keybinds:Shorten(key)
+            label = Suite.Keybinds:Shorten(key)
+        end
+        local previous = labels[kind][id]
+        if not previous or not previous.label and label then
+            labels[kind][id] = { slot = actionSlot, label = label, peacefulOnly = peacefulOnly }
         end
     end)
     return labels
@@ -815,22 +846,48 @@ function Buffs:BindingLabel(owner)
     return label
 end
 
-function Buffs:Hotkey(button, spellID)
-    if button.bindingLabel then button.bindingLabel:SetText(spellID and self.bindingLabels and self.bindingLabels[spellID] or "") end
+function Buffs:ActionBinding(spellID, itemID, hand)
+    local labels = self.bindingLabels
+    if not labels then return end
+    if itemID then
+        local specific = labels[hand] and labels[hand][itemID]
+        local direct = labels.item[itemID]
+        local slot = direct and direct.slot
+        if not slot and specific and (not specific.peacefulOnly or not InCombatLockdown()) then slot = specific.slot end
+        return specific and specific.label or direct and direct.label, slot
+    end
+    local spell = spellID and labels.spell[spellID]
+    if spell then return spell.label, spell.slot end
+end
+
+local function ReminderAction(entry)
+    if not entry or entry.kind == "incoming" then return end
+    return not entry.slot and entry.spell.id or nil, entry.item and entry.item.id, entry.slot
+end
+
+function Buffs:Hotkey(button, spellID, itemID, hand)
+    if button.bindingLabel then button.bindingLabel:SetText(self:ActionBinding(spellID, itemID, hand) or "") end
+end
+
+function Buffs:UpdateButtonBinding(button)
+    self:Hotkey(button, ReminderAction(button.entry))
+end
+
+function Buffs:UpdateButtonCooldown(button, cooldownEvent, rebind)
+    local spellID, itemID, hand = ReminderAction(button.entry)
+    local _, slot = self:ActionBinding(spellID, itemID, hand)
+    Timers:UpdateCooldown(button, spellID, nil, cooldownEvent, rebind, slot, true, itemID)
 end
 
 function Buffs:RefreshBindingLabels()
     self.bindingLabels=self:BuildBindingLabels()
     if self.bar and not InCombatLockdown() then
-        for _, button in ipairs(self.buttons) do
-            local entry=button.entry
-            self:Hotkey(button,entry and entry.unit and entry.spell.id)
-        end
+        for _, button in ipairs(self.buttons) do self:UpdateButtonBinding(button) end
     end
     local native=Suite.CombatBuffs
     if native then native:UpdateBindingLabels() end
     for _, button in ipairs(Suite.BuffReminders.combatButtons) do
-        self:Hotkey(button,button.entry and button.entry.spell.id)
+        self:UpdateButtonBinding(button)
     end
 end
 
@@ -906,27 +963,97 @@ function Buffs:BarLayout(count)
     return width, 28 + math.ceil(math.max(1, count) / 8) * rowStride, size, stride, rowStride
 end
 
-function Buffs:UpdateCooldowns(cooldownEvent, rebind)
-    if InCombatLockdown() then return end
-    for _, button in ipairs(self.buttons) do
-        local entry = button.entry
-        if entry and (entry.kind == "self" or entry.kind == "group") then
-            -- Clickable spell reminders follow the same cooldown as the cast.
-            Timers:UpdateCooldown(button, entry.spell.id, nil, cooldownEvent, rebind, nil, entry.unit ~= nil)
-        else
-            Timers:UpdateCooldown(button)
+function Buffs:IconOffset(index, count, size, leadingRows)
+    local slot = index - 1
+    local row = math.floor(slot / 8)
+    local columns = math.min(8, count - row * 8)
+    local stride = size + 9
+    return slot % 8 * stride - (columns * stride - 9) / 2, -25 - (leadingRows + row) * (size + 14)
+end
+
+local function WeaponHand(entry)
+    return entry.slot or entry.family and entry.family.catalog.weapon and 16
+end
+
+function Buffs:CombatRowOrder(entries)
+    local ordered = {}
+    for hand = 16, 17 do
+        for _, entry in ipairs(entries) do
+            if WeaponHand(entry) == hand then ordered[#ordered + 1] = entry end
         end
     end
+    local weapons = #ordered
+    for _, entry in ipairs(entries) do
+        if not WeaponHand(entry) then ordered[#ordered + 1] = entry end
+    end
+    return ordered, weapons
+end
+
+function Buffs:LayoutEntries(entries, size)
+    local offsets, rows, columns = {}, 0, 0
+    local function Position(entry, index, count, leading)
+        local x, y = self:IconOffset(index, count, size, leading)
+        offsets[entry] = { x = x, y = y }
+        rows = math.max(rows, leading + math.ceil(index / 8))
+        columns = math.max(columns, math.min(count, 8))
+    end
+
+    local other = entries
+    if Suite.db.missingBuffCombat then
+        local ordinary, nativeEntries = {}, {}
+        local native, fallback = Suite.CombatBuffs, Suite.BuffReminders.combatFallback
+        other = {}
+        for _, entry in ipairs(entries) do
+            local key = entry.kind ~= "incoming" and entry.family and entry.family.key
+            if WeaponHand(entry) or key and fallback and fallback[key] then
+                ordinary[#ordinary + 1] = entry
+            elseif key and native and native.coverage[key] and not nativeEntries[key] then
+                nativeEntries[key] = entry
+            else
+                other[#other + 1] = entry
+            end
+        end
+        local ordered, weapons = self:CombatRowOrder(ordinary)
+        local count = math.min(#ordered, 8)
+        weapons = math.min(weapons, count)
+        for index, entry in ipairs(ordered) do
+            if index <= weapons then
+                Position(entry, index, weapons, 0)
+            elseif index <= count then
+                Position(entry, index - weapons, count - weapons, weapons > 0 and 1 or 0)
+            else
+                other[#other + 1] = entry
+            end
+        end
+        local leading = rows
+        for index, key in ipairs(native and native.order or {}) do
+            local entry = nativeEntries[key]
+            if entry then Position(entry, index, native.count, leading) end
+        end
+    end
+    local leading = rows
+    for index, entry in ipairs(other) do Position(entry, index, #other, leading) end
+    return offsets, rows, columns
+end
+
+function Buffs:UpdateCooldowns(cooldownEvent, rebind)
+    if InCombatLockdown() then return end
+    for _, button in ipairs(self.buttons) do self:UpdateButtonCooldown(button, cooldownEvent, rebind) end
 end
 
 function Buffs:UpdateExpiry()
     if InCombatLockdown() or not self.bar:IsShown() then return end
     local now = Call(GetTime)
     if not Number(now) then return end
-    local nextUpdate
+    local nextUpdate, expired
     for _, button in ipairs(self.buttons) do
         local entry = button.entry
-        local due = Timers:Expiry(button, entry and entry.expires and entry.expires - now)
+        local remaining = entry and entry.expires and entry.expires - now
+        if remaining and remaining <= 0 then
+            entry.expires = nil
+            expired = true
+        end
+        local due = Timers:Expiry(button, remaining)
         if due and (not nextUpdate or due < nextUpdate) then nextUpdate = due end
     end
     if nextUpdate and C_Timer and C_Timer.NewTimer then
@@ -935,6 +1062,7 @@ function Buffs:UpdateExpiry()
             self:UpdateExpiry()
         end)
     end
+    if expired then self:Queue() end
 end
 
 function Buffs:Refresh()
@@ -966,21 +1094,21 @@ function Buffs:Refresh()
     if not self:Build() then return end
     if not self.bar.moving then self:Place(self.bar) end
     self.header.caption:SetText("Missing Buffs")
-    local width, height, size, stride, rowStride = self:BarLayout(#entries)
+    local _, size = self:DisplayOptions()
+    local offsets, rows, columns = self:LayoutEntries(entries, size)
+    local width, _, _, _, rowStride = self:BarLayout(columns)
     local now = Call(GetTime)
     local imbueButton
-    self.bar:SetSize(width, height)
+    self.bar:SetSize(width, 28 + rows * rowStride)
     for index, entry in ipairs(entries) do
         local button = self:Button(index)
         button.entry = entry
         if entry.family and entry.family.key == IMBUE_KEY then imbueButton = button end
-        entry.expires = Number(now) and entry.remaining and now + entry.remaining or nil
-        local row = math.floor((index - 1) / 8)
-        local rowCount = math.min(8, #entries - row * 8)
-        local rowWidth = rowCount * stride - 9
+        entry.expires = Number(now) and Number(entry.remaining) and entry.remaining > 0 and now + entry.remaining or nil
         button:SetSize(size,size)
         button.countdown:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", math.max(11, math.floor(size * 0.36)), "OUTLINE")
-        button:ClearAllPoints(); button:SetPoint("TOPLEFT", (width - rowWidth) / 2 + (index - 1) % 8 * stride, -25 - row * rowStride)
+        local offset = offsets[entry]
+        button:ClearAllPoints(); button:SetPoint("TOPLEFT", self.bar, "TOP", offset.x, offset.y)
         for _, attribute in ipairs({ "type1", "spell1", "unit", "macrotext1" }) do button:SetAttribute(attribute, nil) end
         if entry.unit then
             button:SetAttribute("type1", "spell"); button:SetAttribute("spell1", entry.spell.id); button:SetAttribute("unit", entry.unit)
@@ -988,7 +1116,7 @@ function Buffs:Refresh()
             button:SetAttribute("type1", "macro"); button:SetAttribute("macrotext1", "/use item:" .. entry.item.id .. "\n/use " .. entry.slot)
         end
         button.icon:SetTexture(entry.spell.icon)
-        self:Hotkey(button,entry.unit and entry.spell.id)
+        self:UpdateButtonBinding(button)
         if entry.kind == "incoming" then Suite.Theme:BuffIconBorder(button, 0.9)
         else Suite.Theme:BuffIconBorder(button, 0.8) end
         button:Show()
@@ -1034,9 +1162,11 @@ function Buffs:Apply()
         if not self.events then
             self.events = CreateFrame("Frame")
             self.events:SetScript("OnEvent", function(_, event, unit)
-                if event == "UPDATE_BINDINGS" or event == "ACTIONBAR_SLOT_CHANGED" or event == "ACTIONBAR_PAGE_CHANGED"
+                if event == "UPDATE_BINDINGS" or event == "UPDATE_MACROS" or event == "ACTIONBAR_SLOT_CHANGED" or event == "ACTIONBAR_PAGE_CHANGED"
                     or event == "UPDATE_SHAPESHIFT_FORM" or event == "UPDATE_BONUS_ACTIONBAR" then
                     self:RefreshBindingLabels()
+                    self:UpdateCooldowns(false, true)
+                    Suite.BuffReminders:UpdateCombatCooldowns(false, true)
                     return
                 elseif event == "PLAYER_REGEN_DISABLED" then
                     self:Cancel(); self:SetPreview(false)
@@ -1045,7 +1175,7 @@ function Buffs:Apply()
                 end
                 Suite.BuffReminders:OnEvent(event)
                 if event == "PLAYER_REGEN_DISABLED" then return
-                elseif event == "SPELL_UPDATE_COOLDOWN" then self:UpdateCooldowns(true)
+                elseif Suite.BuffReminders:IsCooldownEvent(event) then self:UpdateCooldowns(true)
                 elseif event == "PLAYER_REGEN_ENABLED" then self:RefreshBindingLabels(); self:Refresh()
                 elseif event == "UNIT_AURA" or event == "UNIT_FLAGS" or event == "UNIT_CONNECTION" or event == "UNIT_LEVEL" or event == "UNIT_INVENTORY_CHANGED" then
                     if Text(unit) and (unit == "player" or unit:match("^party%d+$") or unit:match("^raid%d+$")) then self:Queue() end
@@ -1058,8 +1188,9 @@ function Buffs:Apply()
         end
         for _, event in ipairs({ "UNIT_AURA", "GROUP_ROSTER_UPDATE", "UNIT_CONNECTION", "UNIT_LEVEL", "PLAYER_LEVEL_UP", "SPELLS_CHANGED", "SKILL_LINES_CHANGED", "SPELL_DATA_LOAD_RESULT",
             "PLAYER_ENTERING_WORLD", "PLAYER_UPDATE_RESTING", "MINIMAP_UPDATE_TRACKING", "ZONE_CHANGED_NEW_AREA", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "ITEM_DATA_LOAD_RESULT",
-            "UNIT_INVENTORY_CHANGED", "WEAPON_ENCHANT_CHANGED", "WEAPON_SLOT_CHANGED", "UNIT_FLAGS", "PLAYER_ALIVE", "PLAYER_UNGHOST", "SPELL_UPDATE_COOLDOWN",
-            "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_BINDINGS", "ACTIONBAR_SLOT_CHANGED",
+            "UNIT_INVENTORY_CHANGED", "WEAPON_ENCHANT_CHANGED", "WEAPON_SLOT_CHANGED", "UNIT_FLAGS", "PLAYER_ALIVE", "PLAYER_UNGHOST",
+            "SPELL_UPDATE_COOLDOWN", "ACTIONBAR_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN",
+            "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_BINDINGS", "UPDATE_MACROS", "ACTIONBAR_SLOT_CHANGED",
             "ACTIONBAR_PAGE_CHANGED", "UPDATE_SHAPESHIFT_FORM", "UPDATE_BONUS_ACTIONBAR" }) do
             if C_EventUtils and type(C_EventUtils.IsEventValid) == "function" then
                 if Call(C_EventUtils.IsEventValid, event) == true then self.events:RegisterEvent(event) end

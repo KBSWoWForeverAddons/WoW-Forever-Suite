@@ -35,6 +35,15 @@ C_Spell = { IsSpellInRange = function(id, unit)
 end }
 local function NoRead() error("Lua must never inspect native aura display state") end
 local function Outside() assert(not InCombatLockdown(), "native discovery/setup must wait for combat") end
+local function CheckActionDecoration(frame)
+    while frame do
+        local anchor = frame.points and frame.points.TOPLEFT
+        if anchor and anchor[1] and anchor[1].nativeDurationText then
+            error("Attempt to access forbidden object from code tainted by an AddOn")
+        end
+        frame = frame.parent
+    end
+end
 C_Timer = setmetatable({}, { __index = function() error("native combat buffs must not poll") end })
 C_UnitAuras = setmetatable({}, { __index = function() error("combat code must not query raw auras") end })
 UnitIsDeadOrGhost = function(unit) if unit == "party1" then return memberState.dead end; return dead end
@@ -90,6 +99,7 @@ New = function(kind, name, parent, template)
     frame.CreateTexture = function(self) return New("Texture", nil, self) end
     frame.CreateFontString = function(self) return New("FontString", nil, self) end
     frame.SetText = function(self, text)
+        if InCombatLockdown() then CheckActionDecoration(self) end
         self.text = text; self.width = #text * (self.fontSize or 10); self.height = self.fontSize or 10
     end
     widgets[#widgets + 1] = frame
@@ -108,6 +118,7 @@ New = function(kind, name, parent, template)
             button:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
             button.SetDurationText = function(_, gate, binding)
                 button.gate, button.formatter = gate, binding.textFormatter
+                gate.nativeDurationText = true
                 gate.GetText, gate.GetWidth, gate.GetHeight = NoRead, NoRead, NoRead
             end
             button.SetDurationCooldown = function(_, cooldown)
@@ -265,11 +276,28 @@ do
     GetBindingKey=function() return "CTRL-R" end
     GetBindingAction=function() return command end
     buffs:RefreshBindingLabels()
-    local label=record.rangeGates[1].cooldownPlate.bindingLabel
+    local row = record.rangeGates[1]
+    local label = row.cooldownPlate.bindingLabel
     equal(label.text,"CR","combat missing icon shows the action bar's compact keybind")
+    local duration = {}
+    C_Spell.GetSpellCooldownDuration = function(id, ignoreGCD)
+        equal(id, 1461, "combat reminder samples the actual buff spell")
+        equal(ignoreGCD, false, "native combat aura icons include the GCD")
+        return duration
+    end
+    local swipe = row.cooldownPlate.cooldownSwipe
+    swipe.SetCooldownFromDurationObject = function(self, value)
+        CheckActionDecoration(self)
+        self.durationObject = value
+    end
     command="ACTIONBUTTON2"
-    SetCombat(true);buffs:RefreshBindingLabels();SetCombat(false)
+    SetCombat(true); buffs:RefreshBindingLabels(); combat:UpdateCooldowns(true); SetCombat(false)
     equal(label.text,"","a different effective binding clears the label during combat")
+    equal(swipe.durationObject, duration, "a missing combat aura gets the native cooldown")
+    equal(row.expiryArt.plate.bindingLabel, nil, "native expiry art has no writable shortcut")
+    equal(row.expiryArt.plate.cooldownSwipe, nil, "native expiry art has no writable spell swipe")
+    C_Spell.GetSpellCooldownDuration = nil
+    swipe.SetCooldownFromDurationObject = nil
     ActionButton1,GetActionInfo,GetBindingKey,GetBindingAction=oldButton,oldInfo,oldKey,oldAction
     buffs.bindingLabels=oldLabels
 end
@@ -286,14 +314,29 @@ equal(legacy.points.TOP[2], "CENTER", "saved center position provides an indepen
 equal(legacy.points.TOP[3], 0.1 * UIParent:GetWidth(), "weapon row retains the saved horizontal position")
 local _, singleRowHeight=buffs:BarLayout(1)
 equal(legacy.points.TOP[4], -0.2 * UIParent:GetHeight()+singleRowHeight/2, "weapon row follows the shared top edge")
-equal(legacy.points.TOP[4],combat.frame.points.TOP[4],"both combat hosts match the reference row's top")
+equal(legacy.points.TOP[4],combat.origin.points.TOP[4],"both combat hosts match the reference row's top")
 Suite.BuffReminders.combatSlots = 1
 Suite.BuffReminders:PlaceCombat()
 local pairWidth,pairHeight,pairSize,pairStride=buffs:BarLayout(1)
 equal(combat.frame.width,pairWidth,"weapon capacity does not widen the native aura host")
-equal(legacy.width,pairWidth,"ordinary weapon host uses the independently computed aura width")
-equal(legacy.height,pairHeight,"both hosts retain the native height for stable saved-center alignment")
-equal(record.cell.points.TOPLEFT[3],(pairWidth-pairSize)/2,"lone aura stays centered despite a reserved weapon reminder")
+equal(legacy.width,pairWidth,"ordinary weapon host sizes from its own row")
+equal(legacy.height,pairHeight,"a single weapon row retains the shared reference height")
+equal(record.cell.points.TOPLEFT[3],-pairSize/2,"lone aura stays centered despite a reserved weapon reminder")
+local _, defaultAuraY = Rect(record.cell)
+local weapon = { slot = 16 }
+local spell = { family = record.descriptor.family }
+local normalOffsets = buffs:LayoutEntries({ spell, weapon }, pairSize)
+SetCombat(true)
+combat:SetLeadingRows(1)
+local _, shiftedAuraY = Rect(record.cell)
+equal(defaultAuraY - shiftedAuraY, pairSize + 14, "visible weapons move the aura row without reanchoring native frames")
+equal(normalOffsets[spell].x, record.cell.points.TOPLEFT[3], "the same prepared spell uses the same column outside combat")
+equal(normalOffsets[spell].y, record.cell.points.TOPLEFT[4] - (defaultAuraY - shiftedAuraY),
+    "the prepared spell uses the same row after the weapon in either mode")
+combat:SetLeadingRows(0)
+local _, restoredAuraY = Rect(record.cell)
+equal(restoredAuraY, defaultAuraY, "covering the last weapon closes the gap above the aura row")
+SetCombat(false)
 Suite.BuffReminders.combatSlots = 0
 Suite.db.missingBuffPosition = {}; Suite.BuffReminders:PlaceCombat()
 Suite.BuffReminders.combatFrame = oldCombatFrame
@@ -303,7 +346,7 @@ equal(record.tipWidth < 260, true, "short tooltip text does not reserve the nati
 local barWidth, barHeight = buffs:BarLayout(1)
 equal(combat.frame.width, barWidth, "combat layout uses the normal bar width")
 equal(combat.frame.height, barHeight, "combat layout uses the normal bar height for saved-center alignment")
-equal(record.cell.points.TOPLEFT[3], (barWidth - record.size) / 2, "single combat icon is centered like the normal bar")
+equal(record.cell.points.TOPLEFT[3], -record.size / 2, "single combat icon is centered like the normal bar")
 equal(record.cell.points.TOPLEFT[4], -25, "combat icon preserves the normal header offset")
 do
     local oldPrint, oldLabels = Suite.Print, Suite.BuffReminders.combatSlotLabels
@@ -320,7 +363,8 @@ do
 end
 for _, widget in ipairs(widgets) do
     if widget.kind == "FontString" and widget.text == "Missing Buffs" then
-        equal(widget.points.TOP[3],0,"native title text has no horizontal offset from the shared row center")
+        equal(widget.points.CENTER[3],0,"native title text has no horizontal offset from the shared row center")
+        equal(widget.points.CENTER[4],-11.5,"native title and the normal title share the same height")
     end
     if widget.kind == "Texture" and widget.texture == 123 then
         equal(widget.width, record.size - 4, "combat artwork uses the normal icon inset")
@@ -619,7 +663,8 @@ for _, container in ipairs(containers) do equal(container.enabled, false, "disab
 
 combat.pool, combat.records, combat.coverage, combat.durations, combat.auraIDs, combat.failed = {}, {}, {}, {}, {}, {}
 combat.auraDurations, combat.metadataDirty = {}, nil
-combat.frame, combat.count, combat.suspended, combat.failure = nil, nil, nil, nil
+combat.frame, combat.origin, combat.count, combat.suspended, combat.failure = nil, nil, nil, nil, nil
+combat.leadingRows, combat.rowStride = nil, nil
 combat.soonUnavailable, combat.expiryFailure = nil, nil
 Suite.db, Suite.pending = oldDB, oldPending
 Suite.BuffReminders.combatSlots = oldCombatSlots

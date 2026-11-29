@@ -1,5 +1,9 @@
 # Forever Suite feature plan
 
+## Objective tracker placement
+
+Align the Suite border and fill with the All Objectives header and the visible content. Leave native placement in Edit Mode and pause automatic collapse restoration while editing.
+
 ## Restock and character roster polish
 
 Report confirmed purchases and any remaining shortage after Restock. Explain when a bundle, vendor stock or available bag space limits a purchase. Offer the character sort choices in a dropdown, including **Rested XP %** with comparable percentages highest first.
@@ -14,7 +18,7 @@ Match all 45 level-60 builds published in the 27 Icy Veins Forever spec guides. 
 
 ## Missing Buffs global cooldown
 
-Show the spell's active cooldown, including the global cooldown, on clickable Missing Buffs spell reminders outside combat. Keep aura expiry in the separate number.
+Show the action's active cooldown, including the global cooldown when applicable, on Missing Buffs spell and selected item reminders in and out of combat. Include both weapon hands. Show the effective shortcut from the matching visible action bar, including hand-specific coating macros. Native near-expiry aura warnings in combat use Blizzard's expiry countdown.
 
 ## Mail Deadlines scrolling
 
@@ -32,7 +36,7 @@ Let a shaman right-click their missing imbue outside combat to choose among lear
 
 ## Shared Missing Buffs position
 
-Align the title and first icon row across normal and combat reminders. Let additional rows grow downward and keep existing saved positions. The player chose to keep the live combat reminders.
+Align the title and icon positions across normal and combat reminders. Center visible weapon reminders directly below the title in main-hand then off-hand order, with spell rows beneath them when needed. Use the same positions for prepared spell families in both modes. Preserve the saved anchor and keep the combat display passive to clicks.
 
 Display a compact shortcut on a missing buff icon when the spell is directly bound on a visible action bar. The shortcut continues to use the normal action bar.
 
