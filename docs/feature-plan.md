@@ -52,7 +52,7 @@ Let a shaman right-click their missing imbue outside combat to choose among lear
 
 ## Shared Missing Buffs position
 
-Align the title and icon positions across normal and combat reminders. Center visible weapon reminders directly below the title in main-hand then off-hand order, with spell rows beneath them when needed. Center the spells visible before combat in both modes. Prepare covered families in later rows so they can still appear if they expire mid-fight. Preserve the saved anchor and keep the combat display passive to clicks.
+Align the title and icon positions across normal and combat reminders. Center visible weapon reminders directly below the title in main-hand then off-hand order, with spell rows beneath them when needed. Center the spells visible before combat in both modes. Give covered families individual centered rows so their icons stay aligned when they expire mid-fight. Prepare personal upkeep before group buffs in those rows. Preserve the saved anchor and keep the combat display passive to clicks.
 
 Display a compact shortcut on a missing buff icon when the spell is directly bound on a visible action bar. The shortcut continues to use the normal action bar.
 

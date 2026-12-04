@@ -656,14 +656,19 @@ do
         { unit = member.unit, guid = member.guid, name = member.name, ids = { [99999] = true }, warning = 15 },
     }
     combat:Prepare()
-    equal(combat.count, 9, "native layout supports a second row with already-forbidden title descendants")
-    local _, secondY = Rect(combat.records["layout:9"].cell)
+    equal(combat.count, 9, "native layout prepares all covered families")
+    local last = combat.records["layout:9"]
+    local _, lastY = Rect(last.cell)
     local _, firstY = Rect(combat.records["layout:1"].cell)
-    equal(firstY - secondY, 64 + 14, "the second row is positioned below the first")
+    equal(firstY - lastY, 8 * (64 + 14), "covered families each have a separate row")
+    equal(last.cell.points.TOPLEFT[3], -32, "a later covered family is centered before its aura expires")
     SetCombat(true); combat:RefreshVisibility()
     Aura(member.unit, true, 120, false, 9005)
-    equal(Icons(), 1, "only the uncovered second-row icon is drawn")
-    equal(TitleDrawn(), true, "the second row alone can reveal the shared title")
+    equal(Icons(), 1, "only the uncovered reserve icon is drawn")
+    equal(TitleDrawn(), true, "a lower reserve row alone can reveal the shared title")
+    Aura(member.unit, true, 15, false, 99999)
+    equal(Drawn(last.rangeGates[1].expiryArt.icon), true, "an aura expiring during combat uses the reserve icon")
+    equal(last.cell.points.TOPLEFT[3], -32, "the expiry warning keeps the reserve icon centered")
     SetCombat(false)
     local entries = buffs.entries
     local visible = { family = { key = "layout:9", catalog = {} }, kind = "self" }
@@ -677,6 +682,9 @@ do
     equal(offsets[visible].x, shown.points.TOPLEFT[3], "normal layout and combat preparation center the same spell")
     equal(offsets[visible].y, shown.points.TOPLEFT[4], "the centered spell keeps its height on entering combat")
     equal(reserve.cell.points.TOPLEFT[4], -25 - (64 + 14), "covered spells are prepared below the centered reminder")
+    local secondReserve = combat.records["layout:2"].cell
+    equal(secondReserve.points.TOPLEFT[3], -32, "each reserve slot lines up with the visible icon")
+    equal(secondReserve.points.TOPLEFT[4], reserve.cell.points.TOPLEFT[4] - (64 + 14), "simultaneous reserve reminders have separate rows")
     SetCombat(true); combat:RefreshVisibility()
     Aura(member.unit, true, 120, false, 9005)
     equal(Icons(), 1, "covered spells do not add visible icons at combat entry")

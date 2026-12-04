@@ -10,6 +10,8 @@ The user confirmed the tighter tooltip in game and reported the Inner Fire short
 
 The user confirmed `CR` appeared after leaving combat and stayed on subsequent combat entries. The screenshots showed the lone Inner Fire icon about half a slot to the right of the title. Covered spell families occupied horizontal slots in both modes. Suite now centers the missing spells identified by the ordinary buff scan and prepares other spell families in rows below them. The native renderer can reveal those slots during combat. Suite keeps the prepared positions fixed until it can scan outside combat again. The player confirmed the Inner Fire centering fix in game.
 
+The player reproduced the horizontal offset when Inner Fire started combat covered and expired mid-fight. That icon used a reserved row with several columns. Each covered family now has its own centered reserve row, with personal upkeep before group buffs. Blizzard still controls when the expiry or missing icon appears. Positions are prepared before combat. The first 1.0.35 release workflow was canceled at the user's request before the upload step. The player confirmed Inner Fire stays centered when it expires in combat and authorized the corrected release. [Canceled workflow](https://github.com/drockzoids-wow/WoW-Forever-Suite/actions/runs/47443198317)
+
 ## Talent and profession data refresh — December 4, 2026
 
 Updated the four leveling schedules and Holy Paladin endgame allocation listed in the audit and added Combat Venom and Survival Melee Weaving. The 74 presets pass validation with the build 71139 client-data fixture. [Preset sources](talent-preset-sources.md)

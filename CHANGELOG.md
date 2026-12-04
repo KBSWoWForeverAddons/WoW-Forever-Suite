@@ -2,7 +2,7 @@
 
 ## 1.0.35 — December 4, 2026
 
-- Missing Buffs centers active reminders beneath the title and keeps their placement when combat begins. Combat tooltips open closer to the icon and use columns for larger groups.
+- Missing Buffs centers active reminders beneath the title and keeps their placement when combat begins. Buffs that expire mid-fight appear in centered rows. Combat tooltips open closer to the icon and use columns for larger groups.
 - Show action-bar shortcuts on missing buffs cast through single-spell macros. Applicable cooldown swipes also cover both weapon reminders, and their expiry numbers follow WoW’s countdown rounding.
 - Remember talent comparisons separately for Primary and Secondary. Fix Priest and Hunter presets that failed to load or left build actions unavailable.
 - Update Fury, Shadow, Subtlety, and Survival leveling builds and the Holy Paladin endgame build. Add Combat Venom and Survival Melee Weaving variants.

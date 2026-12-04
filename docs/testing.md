@@ -9,6 +9,8 @@ The user confirmed the revised tooltip in game. The Ctrl+R Inner Fire action ret
 
 The user confirmed `CR` first appeared after leaving combat and stayed visible on subsequent pulls. The lone Inner Fire icon was horizontally offset. The player confirmed the separate centering fix in game. The exact running build and combat transitions in the centering retest were unreported. For broader coverage, let another buff expire during the fight and check that it appears in the prepared layout. After combat, the ordinary scan should center the new set of reminders. Lua 5.1, TOC and 57,387 behavior checks passed.
 
+The player reproduced the offset when Inner Fire expired during combat and confirmed after the fix that Inner Fire stayed centered when it expired in combat. The running build was unreported. To check multiple reserve rows, start with two buffs active and let them expire in the same fight. Confirm that both icons remain centered on separate rows and that hovering and the missing icon's shortcut still work. Lua 5.1, TOC and 57,392 behavior checks passed, including an expiry warning shown on a centered reserve row.
+
 ## Talent and profession data refresh — December 4, 2026
 
 1. Open the updated Fury, Shadow, Subtlety, and Survival leveling previews and Holy Paladin endgame preview. Confirm markers and the guide and copy controls. Open Combat Venom PvE and Survival Melee Weaving PvE from **Endgame Builds** and compare their full allocations with their source links.

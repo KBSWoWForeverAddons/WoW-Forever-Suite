@@ -6,9 +6,9 @@ local Combat = { pool = {}, records = {}, coverage = {}, durations = {}, auraIDs
 Suite.CombatBuffs = Combat
 table.insert(Suite.modules, Combat)
 local TIP_PADDING, TIP_HEADING, TIP_LINE, TIP_GAP, TIP_MAX_WIDTH = 7, 21, 13, 10, 500
--- These bounds cover the icon, centered header and a full raid tooltip
--- for any supported icon size. Resizing the art leaves native masks intact.
-local MASK_WIDTH, MASK_LEFT, MASK_TOP, MASK_DEPTH = 1024, -512, 512, 1024
+-- These bounds cover the icon, centered header and a full raid tooltip,
+-- including reserve slots farther below the header.
+local MASK_WIDTH, MASK_LEFT, MASK_TOP, MASK_DEPTH = 1024, -512, 2048, 1024
 local WARNING_GLYPHS = string.rep("W", 128)
 local CLIP = "DisableUntrustedLayoutScriptsTemplate"
 local function Read(v, kind) return Suite.IsReadable(v) and type(v) == kind end
@@ -481,11 +481,18 @@ function Combat:Build(descriptor, size, index, signature)
 end
 
 function Combat:LayoutOrder(visible)
-    local current, reserve = {}, {}
+    local current, reserve, groupReserve = {}, {}, {}
     for _, key in ipairs(self.order or {}) do
-        local order = visible[key] and current or reserve
+        local family = self.records[key].descriptor.family
+        local order = reserve
+        if visible[key] then
+            order = current
+        elseif family and family.catalog.group and not family.catalog.upkeep then
+            order = groupReserve
+        end
         order[#order + 1] = key
     end
+    for _, key in ipairs(groupReserve) do reserve[#reserve + 1] = key end
     return current, reserve
 end
 
@@ -500,22 +507,25 @@ function Combat:Place()
     end
     local current, reserve = self:LayoutOrder(visible)
     local currentRows = math.ceil(#current / 8)
-    local rows = math.max(1, currentRows + math.ceil(#reserve / 8))
-    local width, _, size, _, rowStride = buffs:BarLayout(math.max(#current, #reserve))
+    local rows = math.max(1, currentRows + #reserve)
+    local width, _, size, _, rowStride = buffs:BarLayout(#current)
     local first = current[1] or reserve[1]
     if first and self.records[first].size ~= size then self:Prepare(); return end
     self.rowStride = rowStride
     local scale = buffs:DisplayOptions()
     self.frame:SetScale(scale)
     self.frame:SetSize(width, 28 + rows * rowStride)
-    for group, keys in ipairs({ current, reserve }) do
-        local leading = group == 1 and 0 or currentRows
-        for index, key in ipairs(keys) do
-            local cell = self.records[key].cell
-            local x, y = buffs:IconOffset(index, #keys, size, leading)
-            cell:ClearAllPoints()
-            cell:SetPoint("TOPLEFT", self.frame, "TOP", x, y)
-        end
+    local function Position(key, index, count, leading)
+        local cell = self.records[key].cell
+        local x, y = buffs:IconOffset(index, count, size, leading)
+        cell:ClearAllPoints()
+        cell:SetPoint("TOPLEFT", self.frame, "TOP", x, y)
+    end
+    for index, key in ipairs(current) do Position(key, index, #current, 0) end
+    -- A covered spell can become the sole reminder in combat. Center each
+    -- reserved slot without querying native aura visibility or moving anchors then.
+    for index, key in ipairs(reserve) do
+        Position(key, 1, 1, currentRows + index - 1)
     end
     buffs:Place(self.origin)
     self.origin:SetHeight(1 + (self.leadingRows or 0) * rowStride)
