@@ -5,8 +5,8 @@ local Timers = Suite.ReminderTimers
 local Combat = { pool = {}, records = {}, coverage = {}, durations = {}, auraIDs = {}, auraDurations = {}, failed = {} }
 Suite.CombatBuffs = Combat
 table.insert(Suite.modules, Combat)
-local PLANE, LINE = 260, 16
--- These bounds cover the icon, centered header and up to 40 tooltip rows
+local TIP_PADDING, TIP_HEADING, TIP_LINE, TIP_GAP, TIP_MAX_WIDTH = 7, 21, 13, 10, 500
+-- These bounds cover the icon, centered header and a full raid tooltip
 -- for any supported icon size. Resizing the art leaves native masks intact.
 local MASK_WIDTH, MASK_LEFT, MASK_TOP, MASK_DEPTH = 1024, -512, 512, 1024
 local WARNING_GLYPHS = string.rep("W", 128)
@@ -32,6 +32,17 @@ local function Clip(parent)
     local frame = CreateFrame("Frame", nil, parent, CLIP)
     frame:SetClipsChildren(true); frame:EnableMouse(false)
     return frame
+end
+local function TooltipFrame(cell)
+    local tooltip = CreateFrame("Frame", nil, cell, "BackdropTemplate," .. CLIP)
+    tooltip:SetPoint("TOP", cell, "BOTTOM", 0, -4)
+    tooltip:SetFrameStrata("TOOLTIP"); tooltip:EnableMouse(false)
+    tooltip:SetClampedToScreen(true)
+    tooltip:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    tooltip:SetBackdropColor(0.035, 0.05, 0.065, 0.94)
+    Suite.Theme:Backdrop(tooltip, 0.45)
+    tooltip:Hide()
+    return tooltip
 end
 local function SameIDs(ids, previous)
     if not previous then return false end
@@ -196,19 +207,15 @@ function Combat:UpdatePreview()
         if not sample then
             sample = { descriptor = { spell = entry.spell }, size = size }
             sample.cell = CreateFrame("Frame", nil, self.previewRoot, CLIP)
-            sample.tooltip = CreateFrame("Frame", nil, sample.cell, "BackdropTemplate," .. CLIP)
-            sample.tooltip:SetSize(160, 36); sample.tooltip:SetPoint("TOP", sample.cell, "BOTTOM", 0, -6)
-            sample.tooltip:SetFrameStrata("TOOLTIP"); sample.tooltip:EnableMouse(false)
-            sample.tooltip:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-            sample.tooltip:SetBackdropColor(0.035, 0.05, 0.065, 0.94); Suite.Theme:Backdrop(sample.tooltip, 0.45)
+            sample.tooltip = TooltipFrame(sample.cell)
+            sample.tooltip:SetSize(100, 24)
             local text = Label(sample.tooltip, "Preview only", 10); text:SetPoint("CENTER", sample.tooltip, "CENTER", 0, 0)
-            sample.tooltip:Hide()
             sample.cell:SetScript("OnHide", function() sample.tooltip:Hide() end)
             sample.chip, sample.plate, sample.icon = self:Chip(sample.cell, sample, sample.cell)
             self.previewSamples[index] = sample
         end
         sample.size = size
-        sample.cell:SetSize(size, size + 14); sample.cell:ClearAllPoints()
+        sample.cell:SetSize(size, size); sample.cell:ClearAllPoints()
         sample.cell:SetPoint("TOPLEFT", self.previewRoot, "TOPLEFT", (width - (#entries * stride - 9)) / 2 + (index - 1) * stride, -25)
         sample.chip:SetSize(size, size); sample.plate:SetSize(size, size)
         sample.icon:SetSize(size - 4, size - 4); sample.icon:SetTexture(entry.spell.icon)
@@ -369,9 +376,15 @@ local function PlaceArt(art, member, record, row)
     art.plate:SetSize(record.size, record.size)
     art.icon:SetSize(record.size - 4, record.size - 4)
     art.icon:SetTexture(record.descriptor.spell.icon)
+    local column = (row - 1) % record.tipColumns
+    local line = math.floor((row - 1) / record.tipColumns)
+    art.name:SetWordWrap(false)
+    art.name:SetJustifyH("LEFT")
     art.name:SetText(member.name)
+    art.name:SetWidth(record.tipColumnWidth)
     art.name:ClearAllPoints()
-    art.name:SetPoint("TOPLEFT", record.tooltip, "TOPLEFT", 4, -20 - (row - 1) * LINE)
+    art.name:SetPoint("TOPLEFT", record.tooltip, "TOPLEFT", TIP_PADDING + column * (record.tipColumnWidth + TIP_GAP),
+        -TIP_HEADING - line * TIP_LINE)
 end
 
 function Combat:Build(descriptor, size, index, signature)
@@ -385,38 +398,40 @@ function Combat:Build(descriptor, size, index, signature)
         local cell = CreateFrame("Frame", nil, self.frame, CLIP)
         record.cell = cell
         cell:Hide()
-        local tooltip = CreateFrame("Frame", nil, cell, "BackdropTemplate," .. CLIP)
+        local tooltip = TooltipFrame(cell)
         record.tooltip = tooltip
         cell:SetScript("OnHide", function() tooltip:Hide() end)
-        tooltip:SetFrameStrata("TOOLTIP")
-        tooltip:EnableMouse(false)
         tooltip:SetClipsChildren(true)
-        tooltip:SetPoint("TOP", cell, "BOTTOM", 0, -6)
         record.title = Label(tooltip, "", 11)
-        record.title:SetPoint("TOPLEFT", tooltip, "TOPLEFT", 4, -6)
+        record.title:SetPoint("TOPLEFT", tooltip, "TOPLEFT", TIP_PADDING, -5)
+        record.title:SetTextColor(0.41, 0.84, 0.75)
+        record.title:SetJustifyH("LEFT"); record.title:SetWordWrap(false)
         record.measure = Label(tooltip, "", 10)
         record.measure:SetAlpha(0)
         tooltip:SetScript("OnShow", function() tooltip:SetSize(record.tipWidth, record.tipHeight) end)
         tooltip:SetScript("OnHide", function() tooltip:SetSize(0, 0) end)
         tooltip:SetSize(0, 0)
-        tooltip:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-        tooltip:SetBackdropColor(0.035, 0.05, 0.065, 0.94)
-        Suite.Theme:Backdrop(tooltip, 0.45)
-        tooltip:Hide()
     end
 
     record.descriptor, record.size, record.signature = descriptor, size, nil
-    record.cell:SetSize(size, size + 14)
+    record.cell:SetSize(size, size)
     record.title:SetText(descriptor.spell.name)
-    local titleWidth = Call(record.title.GetUnboundedStringWidth, record.title)
-    local textWidth = Number(titleWidth) and titleWidth or 120
+    local titleWidth = Call(record.title.GetUnboundedStringWidth, record.title) or 120
+    local nameWidth = 48
     for _, member in ipairs(descriptor.members) do
         record.measure:SetText(member.name)
         local width = Call(record.measure.GetUnboundedStringWidth, record.measure)
-        if Number(width) then textWidth = math.max(textWidth, width) end
+        if Number(width) then nameWidth = math.max(nameWidth, width) end
     end
-    record.tipWidth = math.min(PLANE, math.max(100, math.ceil(textWidth) + 8))
-    record.tipHeight = 32 + #descriptor.members * LINE
+    -- Fixed slots preserve recipient names through the native combat masks.
+    local columns = math.min(4, math.ceil(#descriptor.members / 3))
+    local inset = 2 * TIP_PADDING + (columns - 1) * TIP_GAP
+    local columnWidth = math.min(math.ceil(nameWidth), math.floor((TIP_MAX_WIDTH - inset) / columns))
+    record.tipColumns, record.tipColumnWidth = columns, columnWidth
+    record.tipWidth = math.min(TIP_MAX_WIDTH, math.max(76, inset + columns * columnWidth,
+        2 * TIP_PADDING + (Number(titleWidth) and math.ceil(titleWidth) or 120)))
+    record.tipHeight = TIP_HEADING + math.ceil(#descriptor.members / columns) * TIP_LINE + 4
+    record.title:SetWidth(record.tipWidth - 2 * TIP_PADDING)
 
     local ok, failure = pcall(function()
         for index, member in ipairs(descriptor.members) do
@@ -465,21 +480,42 @@ function Combat:Build(descriptor, size, index, signature)
     return record
 end
 
+function Combat:LayoutOrder(visible)
+    local current, reserve = {}, {}
+    for _, key in ipairs(self.order or {}) do
+        local order = visible[key] and current or reserve
+        order[#order + 1] = key
+    end
+    return current, reserve
+end
+
 function Combat:Place()
     if not self.frame or InCombatLockdown() then return end
     local buffs = Suite.MissingBuffs
-    local total = self.count or 0
-    local width, height, size, _, rowStride = buffs:BarLayout(total)
-    if total > 0 and self.records[self.order[1]].size ~= size then self:Prepare(); return end
+    -- Center the reminders from the ordinary precombat scan. Other auras can
+    -- still reveal their prepared slots when they expire during combat.
+    local visible = {}
+    for _, entry in ipairs(buffs.entries or {}) do
+        if entry.kind ~= "incoming" and entry.family then visible[entry.family.key] = true end
+    end
+    local current, reserve = self:LayoutOrder(visible)
+    local currentRows = math.ceil(#current / 8)
+    local rows = math.max(1, currentRows + math.ceil(#reserve / 8))
+    local width, _, size, _, rowStride = buffs:BarLayout(math.max(#current, #reserve))
+    local first = current[1] or reserve[1]
+    if first and self.records[first].size ~= size then self:Prepare(); return end
     self.rowStride = rowStride
     local scale = buffs:DisplayOptions()
     self.frame:SetScale(scale)
-    self.frame:SetSize(width, height)
-    for index, key in ipairs(self.order or {}) do
-        local record = self.records[key]
-        local cellX, cellY = buffs:IconOffset(index, total, size, 0)
-        record.cell:ClearAllPoints()
-        record.cell:SetPoint("TOPLEFT", self.frame, "TOP", cellX, cellY)
+    self.frame:SetSize(width, 28 + rows * rowStride)
+    for group, keys in ipairs({ current, reserve }) do
+        local leading = group == 1 and 0 or currentRows
+        for index, key in ipairs(keys) do
+            local cell = self.records[key].cell
+            local x, y = buffs:IconOffset(index, #keys, size, leading)
+            cell:ClearAllPoints()
+            cell:SetPoint("TOPLEFT", self.frame, "TOP", x, y)
+        end
     end
     buffs:Place(self.origin)
     self.origin:SetHeight(1 + (self.leadingRows or 0) * rowStride)

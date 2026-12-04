@@ -1,5 +1,14 @@
 # Forever Suite
 
+## 1.0.35 — December 4, 2026
+
+- Missing Buffs centers active reminders beneath the title and keeps their placement when combat begins. Combat tooltips open closer to the icon and use columns for larger groups.
+- Show action-bar shortcuts on missing buffs cast through single-spell macros. Applicable cooldown swipes also cover both weapon reminders, and their expiry numbers follow WoW’s countdown rounding.
+- Remember talent comparisons separately for Primary and Secondary. Fix Priest and Hunter presets that failed to load or left build actions unavailable.
+- Update Fury, Shadow, Subtlety, and Survival leveling builds and the Holy Paladin endgame build. Add Combat Venom and Survival Melee Weaving variants.
+- Refresh crafting routes and their shopping lists. Mining adds an optional smelting list through 175 that credits intermediate bars. Update Camping blueprint sources and skill requirements.
+- Class-color character names in account-wide money tooltips and improve the objective tracker skin’s alignment.
+
 ## 1.0.34 — November 28, 2026
 
 - Honor follows the saved status-bar position at level 60. Automatically positioned bars stay aligned, and the Status Bar 2 outline matches the configured Suite size in Edit Mode.

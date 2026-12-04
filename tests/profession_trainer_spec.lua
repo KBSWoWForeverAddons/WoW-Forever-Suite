@@ -42,7 +42,7 @@ for id, reference in pairs(Suite.ProfessionRecipeSources) do
         equal(reference.trainers, nil, "vendor/manual/quest sources never receive generic trainers")
     end
 end
-for _, name in ipairs({ "Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking", "Tailoring", "First Aid" }) do
+for _, name in ipairs({ "Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking", "Tailoring", "First Aid", "Cooking", "Mining" }) do
     equal(covered[name], true, "location selection covers " .. name)
 end
 side, playerMap, playerX, playerY = "Alliance", 1455, 0.43, 0.28

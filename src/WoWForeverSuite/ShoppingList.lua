@@ -20,7 +20,8 @@ function Shopping:Enabled() return Suite.db and Read(Suite.db.professionShopping
 -- A saved section stores its old end skill. When the guide moves that
 -- boundary, keep tracking the revised section for the original skill.
 local previousSectionEnds = {
-    Blacksmithing = { [170] = true },
+    Alchemy = { [55] = true },
+    Blacksmithing = { [125] = true, [170] = true },
     Leatherworking = { [75] = true, [195] = true, [225] = true },
     Tailoring = { [190] = true, [265] = true },
     Cooking = { [275] = true },

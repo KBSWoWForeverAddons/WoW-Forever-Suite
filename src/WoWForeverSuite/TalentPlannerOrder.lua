@@ -115,27 +115,24 @@ local function ValidPresetID(value)
     return Suite.IsReadable(value) and (value == nil or type(value) == "string"
         and #value > 0 and #value <= 160 and value:match("^[a-z0-9%-]+:%d+$") ~= nil)
 end
+local function CleanReference(reference)
+    if not Table(reference) or not Suite.IsReadable(reference.class) or type(reference.class) ~= "string"
+        or #reference.class > 24 or not reference.class:match("^[A-Z]+$") then return end
+    if Suite.IsReadable(reference.starter) and reference.starter == true then
+        if ValidPresetID(reference.presetID) then return { class=reference.class, starter=true, presetID=reference.presetID } end
+    elseif Int(reference.buildID, 1, 1000000000) then return { class=reference.class, buildID=reference.buildID } end
+end
+
 function Planner:InitializeGuide(saved)
-    local result = {}
-    if Table(saved) and Suite.IsReadable(saved.class) and type(saved.class) == "string" and saved.class:match("^[A-Z]+$")
-        and #saved.class <= 24 and (Int(saved.buildID, 1, 1000000000) or Suite.IsReadable(saved.starter) and saved.starter == true) then
-        result.class, result.buildID = saved.class, saved.buildID
-        result.starter = Suite.IsReadable(saved.starter) and saved.starter == true or nil
-        if result.starter then
-            if ValidPresetID(saved.presetID) then result.buildID, result.presetID = nil, saved.presetID
-            else result = {} end
+    local result = CleanReference(saved) or {}
+    if Table(saved) then
+        if result.class and Int(saved.specGroup, 1, 2) then result.specGroup = saved.specGroup end
+        result.fullBuild = CleanReference(saved.fullBuild)
+        local bySpec = saved.fullBuildBySpec
+        if Table(bySpec) then
+            local primary, secondary = CleanReference(bySpec[1]), CleanReference(bySpec[2])
+            if primary or secondary then result.fullBuildBySpec = { primary, secondary } end
         end
-    end
-    local reference = Table(saved) and saved.fullBuild
-    if Table(reference) and Suite.IsReadable(reference.class) and type(reference.class) == "string"
-        and #reference.class <= 24 and reference.class:match("^[A-Z]+$")
-        and (Int(reference.buildID, 1, 1000000000) or Suite.IsReadable(reference.starter) and reference.starter == true) then
-        result.fullBuild = { class=reference.class }
-        if Suite.IsReadable(reference.starter) and reference.starter == true then
-            if ValidPresetID(reference.presetID) then
-                result.fullBuild.starter, result.fullBuild.presetID = true, reference.presetID
-            else result.fullBuild = nil end
-        else result.fullBuild.buildID = reference.buildID end
     end
     self.guideDB = result
     return result
@@ -143,7 +140,10 @@ end
 function Planner:StopGuide()
     if InCombatLockdown() then return end
     self.guiding = false
-    if self.guideDB then self.guideDB.class, self.guideDB.buildID, self.guideDB.starter, self.guideDB.presetID = nil, nil, nil, nil end
+    local saved = self.guideDB
+    if saved and (not saved.specGroup or self.model and saved.specGroup == self.model.specGroup) then
+        saved.class, saved.buildID, saved.starter, saved.presetID, saved.specGroup = nil, nil, nil, nil, nil
+    end
     if self.guideHighlight then self.guideHighlight:Hide() end
     self:HideGuideMarks()
 end
@@ -151,7 +151,7 @@ end
 -- Compare the whole plan even when the next-step guide must pause. These are
 -- informational deltas, never buttons or permission to purchase a native rank.
 function Planner:GuideComparison(reference)
-    if not self:Ready() or not (self.guiding or self:StarterHelperActive() or self:FullBuildEnabled()) then return end
+    if not self:Ready() or not (reference or self.guiding or self:StarterHelperActive()) then return end
     local build = reference or self:Current()
     if not build then return end
     local result = {}
@@ -169,25 +169,18 @@ function Planner:GuideComparison(reference)
 end
 function Planner:RestoreGuide()
     local saved = self.guideDB
-    if not self.model or not Table(saved) or not Suite.IsReadable(saved.class) or saved.class ~= self.model.class
-        then return end
-    if Suite.IsReadable(saved.starter) and saved.starter == true then
-        local data = self:PresetData(saved.presetID)
-        if not data then return end
-        local full = self:StarterBuild(60, data.id)
-        if full and full.verified then
-            self.presetID = data.id
-            self.starter, self.starterLevel, self.guiding, self.preview, self.expanded = true, 60, true, false, true
-        end
-        return
+    if not self:Ready() or self.model.specUnavailable or not Table(saved)
+        or saved.specGroup and saved.specGroup ~= self.model.specGroup then return end
+    local build, index = self:ReferenceBuild(saved)
+    if not build or not self:MatchesComparisonTree(build, not saved.specGroup) or build.starter and not build.verified then return end
+    if build.starter then
+        self.presetID = build.data.id
+        self.starter, self.starterLevel = true, 60
+    else
+        self.selected = index
     end
-    if not Int(saved.buildID, 1, 1000000000) then return end
-    for index, build in ipairs(self:Library()) do
-        if build.id == saved.buildID and build.tree == self.model.tree and build.hash == self.model.hash then
-            self.selected, self.guiding, self.preview, self.expanded = index, true, false, true
-            return
-        end
-    end
+    self.guiding, self.preview, self.expanded = true, false, true
+    saved.specGroup = self.model.specGroup
 end
 function Planner:StartGuide()
     if not self:Ready() then return end
@@ -202,6 +195,7 @@ function Planner:StartGuide()
     self.guideDB.class, self.guideDB.buildID = self.model.class, self:Current().id
     self.guideDB.starter = self.starter == true or nil
     self.guideDB.presetID = self.starter and self:Current().data.id or nil
+    self.guideDB.specGroup = self.model.specGroup
     self.guiding, self.preview, self.notice = true, false, nil
     self:CloseNotes(); self:CloseOrder(); self:Render()
     self:CloseStarterPanel()

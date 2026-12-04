@@ -1,5 +1,21 @@
 # Forever Suite feature plan
 
+## Combat Missing Buffs tooltips and macro shortcuts
+
+Keep the tooltip close to the icon and on screen. Use up to four columns for the affected names in larger groups. Blizzard's combat masks still decide which prepared names are visible. Match an action-bar macro's keybind when its cast commands identify a single spell. Generic spell macros use the spell's cooldown source.
+
+## Talent and profession data refresh
+
+Keep existing preset IDs and update Fury, Shadow, Subtlety and Survival leveling plus Holy Paladin endgame. Add Combat Venom and Survival Melee Weaving with new IDs. Use refreshed crafting steps for the shopping estimates. Add Mining's optional smelting purchases through 175, credit intermediate bars and keep gathering breaks visible. Update Camping's blueprint sources and skill requirements.
+
+## Talent preset validation
+
+Load Priest and Hunter presets using the active talent nodes. Recognize known empty availability conditions while enforcing tier and prerequisite rules. Preserve the source schedule for leveling builds. For endgame builds, use a valid sequence for the source allocation so comparisons, customization and the learning guide can use it.
+
+## Talent comparisons by spec
+
+Remember a comparison separately for each character's Primary and Secondary talent tabs. Keep an unassigned tab clear. Skip a remembered plan when the learned ranks clearly favor a different tree. Keep the existing **Always show full build information** setting for showing the comparison with Builds closed.
+
 ## Objective tracker placement
 
 Align the Suite border and fill with the All Objectives header and the visible content. Leave native placement in Edit Mode and pause automatic collapse restoration while editing.
@@ -36,7 +52,7 @@ Let a shaman right-click their missing imbue outside combat to choose among lear
 
 ## Shared Missing Buffs position
 
-Align the title and icon positions across normal and combat reminders. Center visible weapon reminders directly below the title in main-hand then off-hand order, with spell rows beneath them when needed. Use the same positions for prepared spell families in both modes. Preserve the saved anchor and keep the combat display passive to clicks.
+Align the title and icon positions across normal and combat reminders. Center visible weapon reminders directly below the title in main-hand then off-hand order, with spell rows beneath them when needed. Center the spells visible before combat in both modes. Prepare covered families in later rows so they can still appear if they expire mid-fight. Preserve the saved anchor and keep the combat display passive to clicks.
 
 Display a compact shortcut on a missing buff icon when the spell is directly bound on a visible action bar. The shortcut continues to use the normal action bar.
 

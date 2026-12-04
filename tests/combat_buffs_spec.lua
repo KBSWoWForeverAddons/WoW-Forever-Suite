@@ -296,6 +296,44 @@ do
     equal(swipe.durationObject, duration, "a missing combat aura gets the native cooldown")
     equal(row.expiryArt.plate.bindingLabel, nil, "native expiry art has no writable shortcut")
     equal(row.expiryArt.plate.cooldownSwipe, nil, "native expiry art has no writable spell swipe")
+    local oldMacro, oldMacroIndex, oldActionBar = GetMacroInfo, GetMacroIndexByName, C_ActionBar
+    local macro = "#showtooltip Other Spell\n/cast [@mouseover,help,nodead][] Intellect"
+    GetActionInfo = function() return "macro", 9 end
+    GetMacroInfo = function(index)
+        equal(index, 9, "read the macro assigned to the bound button")
+        return "Buff", nil, macro
+    end
+    C_Spell.GetSpellName = function(id) if id == 1461 then return "Intellect" end end
+    command = "ACTIONBUTTON1"
+    SetCombat(true)
+    buffs:RefreshBindingLabels()
+    equal(label.text, "CR", "the macro's cast spell gets the keybind in combat")
+    local _, source = buffs:ActionBinding(1461)
+    equal(source, nil, "an explicit macro tooltip cannot provide another spell's cooldown")
+    macro = "#showtooltip Intellect\n/cast Other Spell"
+    buffs:RefreshBindingLabels()
+    equal(label.text, "", "a tooltip mentioning the buff does not assign the key")
+    macro = "/cast [mod:shift] Other Spell; Intellect"
+    buffs:RefreshBindingLabels()
+    equal(label.text, "", "ambiguous multi-spell macros do not label either reminder")
+    macro = "#showtooltip\n/cast [@player] Intellect"
+    GetActionInfo = function() return "spell", 1461 end
+    C_ActionBar = { IsMacroActionWithShowTooltip = function() return true end, GetActionText = function() return "Buff" end }
+    GetMacroIndexByName = function(name) return name == "Buff" and 9 end
+    buffs:RefreshBindingLabels()
+    equal(label.text, "CR", "spell-shaped action info still resolves the bound macro")
+    macro = "#showtooltip Inner Fire\n/cast Inner Fire"
+    C_Spell.GetSpellName = function(id) if id == 588 then return "Inner Fire" end end
+    GetActionInfo = function() return "macro", 588, "spell" end
+    buffs:RefreshBindingLabels()
+    equal(buffs:ActionBinding(588), "CR", "a macro's tooltip spell ID is resolved through the action's macro name")
+    macro = "#showtooltip item:9001\n/use item:9001\n/use 16"
+    GetActionInfo = function() return "macro", 9001, "item" end
+    buffs:RefreshBindingLabels()
+    equal(buffs:ActionBinding(nil, 9001, 16), "CR", "a tooltip item ID still resolves the bound coating macro")
+    SetCombat(false)
+    GetMacroInfo, GetMacroIndexByName, C_ActionBar = oldMacro, oldMacroIndex, oldActionBar
+    C_Spell.GetSpellName = nil
     C_Spell.GetSpellCooldownDuration = nil
     swipe.SetCooldownFromDurationObject = nil
     ActionButton1,GetActionInfo,GetBindingKey,GetBindingAction=oldButton,oldInfo,oldKey,oldAction
@@ -341,7 +379,11 @@ Suite.BuffReminders.combatSlots = 0
 Suite.db.missingBuffPosition = {}; Suite.BuffReminders:PlaceCombat()
 Suite.BuffReminders.combatFrame = oldCombatFrame
 equal(record.tooltip.points.TOP[1], record.cell, "combat tooltip is anchored below its icon cell")
-equal(record.tooltip.points.TOP[2], "BOTTOM", "combat tooltip opens beneath the caption")
+equal(record.tooltip.points.TOP[2], "BOTTOM", "combat tooltip opens beneath the icon")
+equal(record.tooltip.points.TOP[4], -4, "hover shows the tooltip close to the icon")
+equal(record.cell.height, record.size, "cell adds no blank gap between icon and tooltip")
+equal(record.tooltip.clamped, true, "the tooltip is kept within the screen")
+equal(record.tipHeight < 62, true, "a short recipient list uses a compact tooltip")
 equal(record.tipWidth < 260, true, "short tooltip text does not reserve the native masking plane's full width")
 local barWidth, barHeight = buffs:BarLayout(1)
 equal(combat.frame.width, barWidth, "combat layout uses the normal bar width")
@@ -623,6 +665,26 @@ do
     equal(Icons(), 1, "only the uncovered second-row icon is drawn")
     equal(TitleDrawn(), true, "the second row alone can reveal the shared title")
     SetCombat(false)
+    local entries = buffs.entries
+    local visible = { family = { key = "layout:9", catalog = {} }, kind = "self" }
+    buffs.entries = { visible }
+    combat:Place()
+    local shown = combat.records["layout:9"].cell
+    local reserve = combat.records["layout:1"]
+    local offsets = buffs:LayoutEntries(buffs.entries, 64)
+    equal(shown.points.TOPLEFT[3], -32, "a lone missing spell is centered when other combat slots are covered")
+    equal(shown.points.TOPLEFT[4], -25, "the currently missing spell stays directly below the title")
+    equal(offsets[visible].x, shown.points.TOPLEFT[3], "normal layout and combat preparation center the same spell")
+    equal(offsets[visible].y, shown.points.TOPLEFT[4], "the centered spell keeps its height on entering combat")
+    equal(reserve.cell.points.TOPLEFT[4], -25 - (64 + 14), "covered spells are prepared below the centered reminder")
+    SetCombat(true); combat:RefreshVisibility()
+    Aura(member.unit, true, 120, false, 9005)
+    equal(Icons(), 1, "covered spells do not add visible icons at combat entry")
+    Aura(member.unit, false, 0)
+    equal(Drawn(reserve.rangeGates[1].missingArt.icon), true, "a spell can still reveal its reserved slot mid-fight")
+    equal(shown.points.TOPLEFT[3], -32, "combat changes never reposition the centered spell")
+    SetCombat(false)
+    buffs.entries = entries
     local unchanged, first = made, combat.records["layout:1"]
     combat:Prepare(); combat:Place()
     equal(made, unchanged, "repeated dungeon refreshes reuse immutable native title masks")
@@ -655,6 +717,33 @@ do
     rejectUnit = nil
     combat.Descriptors = originalDescriptors
     combat:Prepare()
+end
+do
+    local originalDescriptors, range = combat.Descriptors, C_Spell.IsSpellInRange
+    local descriptor = combat.records["CUSTOM:9005"].descriptor
+    local group = { key = "raid", spell = descriptor.spell, members = {} }
+    for index = 1, 40 do
+        group.members[index] = { unit = "raid" .. index, guid = "raid" .. index,
+            name = "Recipient " .. index .. " Longname", ids = { [9005] = true }, warning = 0 }
+    end
+    combat.Descriptors = function() return { group } end
+    C_Spell.IsSpellInRange = function() return true end
+    combat:Prepare()
+    local raid = combat.records.raid
+    equal(raid.tipColumns, 4, "forty recipients fit in four columns")
+    equal(raid.tipHeight < 180, true, "raid tooltip fits in ten rows")
+    equal(raid.tipWidth <= 500, true, "long names cannot push the tooltip past its width limit")
+    SetCombat(true); combat:RefreshVisibility()
+    for index = 1, 40 do Aura("raid" .. index, index ~= 40, 120) end
+    local art = raid.rangeGates[40].missingArt
+    art.chip:OnEnter()
+    equal(raid.tooltip:IsShown(), true, "the reminder hover opens the raid tooltip")
+    equal(Drawn(art.name), true, "a missing recipient fits in the last column and row")
+    equal(Drawn(raid.rangeGates[39].missingArt.name), false, "healthy recipients are still masked in the grid")
+    art.chip:OnLeave()
+    equal(raid.tooltip:IsShown(), false, "leaving the reminder closes the tooltip")
+    SetCombat(false)
+    combat.Descriptors, C_Spell.IsSpellInRange = originalDescriptors, range
 end
 known = false; buffs.bookDirty = true; combat:Prepare()
 equal(combat.count, 0, "another player's capabilities never authorize a buff the caster does not know")

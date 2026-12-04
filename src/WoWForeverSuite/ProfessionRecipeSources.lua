@@ -1,5 +1,5 @@
 local _, Suite = ...
--- Recipe-specific acquisition references, reviewed November 12, 2026.
+-- Recipe-specific acquisition references. Cooking and Mining refresh reviewed December 4, 2026.
 -- See docs/forever-development.md for sources and native-test qualifications.
 -- No profession-wide trainer default: vendors, manuals and quests stay distinct.
 local points = {
@@ -151,9 +151,7 @@ local points = {
     ["kamari"] = { map = 1454, x = 0.632, y = 0.446, name = "Kamari, Orgrimmar" },
     ["kania"] = { map = 1451, x = 0.52, y = 0.396, name = "Kania, Silithus" },
     ["karolek"] = { map = 1454, x = 0.627, y = 0.444, name = "Karolek, Orgrimmar" },
-    ["keena"] = { map = 1417, x = 0.74, y = 0.328, name = "Keena, Arathi Highlands" },
     ["kelsey-yance"] = { map = 1434, x = 0.282, y = 0.744, name = "Kelsey Yance, Stranglethorn Vale" },
-    ["kendor-kabonka"] = { map = 1453, x = 0.773, y = 0.529, name = "Kendor Kabonka, Stormwind City" },
     ["kithas"] = { map = 1454, x = 0.537, y = 0.381, name = "Kithas, Orgrimmar" },
     ["kitta-firewind"] = { map = 1429, x = 0.649, y = 0.706, name = "Kitta Firewind, Elwynn Forest" },
     ["kylanna-windwhisper"] = { map = 1444, x = 0.326, y = 0.438, name = "Kylanna Windwhisper, Feralas" },
@@ -194,6 +192,14 @@ local points = {
     ["whuut"] = { map = 1454, x = 0.559, y = 0.331, name = "Whuut, Orgrimmar" },
     ["xizzer-fizzbolt"] = { map = 1452, x = 0.608, y = 0.386, name = "Xizzer Fizzbolt, Winterspring" },
     ["yelmak"] = { map = 1454, x = 0.567, y = 0.332, name = "Yelmak, Orgrimmar" },
+    ["aska-mistrunner"] = { map = 1456, x = 0.508, y = 0.529, name = "Aska Mistrunner, Thunder Bluff" },
+    ["brom-killian"] = { map = 1458, x = 0.56, y = 0.371, name = "Brom Killian, Undercity" },
+    ["daryl-riknussun"] = { map = 1455, x = 0.6, y = 0.367, name = "Daryl Riknussun, Ironforge" },
+    ["gelman-stonehand"] = { map = 1453, x = 0.591, y = 0.378, name = "Gelman Stonehand, Stormwind City" },
+    ["geofram-bouldertoe"] = { map = 1455, x = 0.502, y = 0.261, name = "Geofram Bouldertoe, Ironforge" },
+    ["makaru"] = { map = 1454, x = 0.731, y = 0.263, name = "Makaru, Orgrimmar" },
+    ["stephen-ryback"] = { map = 1453, x = 0.782, y = 0.532, name = "Stephen Ryback, Stormwind City" },
+    ["zamja"] = { map = 1454, x = 0.575, y = 0.539, name = "Zamja, Orgrimmar" },
 }
 local sources = {}
 Suite.ProfessionRecipeSources = sources
@@ -206,8 +212,8 @@ end
 
 -- Blacksmithing
 Add("Blacksmithing", {2660, 3320}, "Trainer", "groum-stonebeard", "ugthok", nil)
-Add("Blacksmithing", {3326, 2672, 3337, 7818, 2668}, "Trainer", "rotgath-stonebeard", "snarl", nil)
-Add("Blacksmithing", {2742, 3501, 9920, 7223, 9993, 9931}, "Trainer", "bengus-deepforge", "saru-steelfury", nil)
+Add("Blacksmithing", {3326, 2672, 3331, 3333, 3337, 2668}, "Trainer", "rotgath-stonebeard", "snarl", nil)
+Add("Blacksmithing", {3501, 9918, 9920, 7223, 9993, 9931}, "Trainer", "bengus-deepforge", "saru-steelfury", nil)
 Add("Blacksmithing", {16641, 9968, 9961}, "Trainer", "brikk-keencraft", nil, "Train Artisan Blacksmithing if required.")
 Add("Blacksmithing", {16647, 16649, 16657, 16730}, "Quest", "derotain", nil, "Imperial Plate plan quests require Thorium Bars. Check native level and skill prerequisites.")
 
@@ -223,7 +229,7 @@ Add("Alchemy", {17554}, "Vendor", nil, nil, "Buy Recipe: Elixir of Superior Defe
 -- Engineering
 Add("Engineering", {3918, 3922, 3923}, "Trainer", "jemma-quikswitch", "thund", nil)
 Add("Engineering", {7430, 3929, 3931, 3973, 3938, 3978}, "Trainer", "trixie-quikswitch", "nogg", nil)
-Add("Engineering", {3945, 3942, 3953, 3955, 12585, 12590, 12589}, "Trainer", "springspindle-fizzlegear", "roxxik", nil)
+Add("Engineering", {3945, 3942, 3953, 3955, 3962, 12585, 12590, 12589}, "Trainer", "springspindle-fizzlegear", "roxxik", nil)
 Add("Engineering", {12591, 12599, 12619, 19788}, "Trainer", "buzzek-bracketswing", nil, "Train Artisan Engineering if required.")
 Add("Engineering", {19791}, "Vendor", "gearcutter-cogspinner", "sovik", "Buy and learn Schematic: Thorium Widget. Limited stock may need time to replenish.")
 Add("Engineering", {19795}, "Vendor", "xizzer-fizzbolt", nil, "Buy Schematic: Thorium Tube on this engineer; it binds on pickup.")
@@ -238,7 +244,7 @@ Add("Leatherworking", {19082}, "Vendor", "jase-farlane", nil, "Buy and learn Pat
 
 -- Tailoring
 Add("Tailoring", {2963, 8776}, "Trainer", "lawrence-schneider", "snang", nil)
-Add("Tailoring", {2964, 2402, 3848, 3839, 3852}, "Trainer", "sellandus", "magar", nil)
+Add("Tailoring", {2964, 2402, 3848, 3839, 8760}, "Trainer", "sellandus", "magar", nil)
 Add("Tailoring", {3865, 8791, 8799, 12074, 3813, 12049}, "Trainer", "georgio-bolero", "josef-gregorian", nil)
 Add("Tailoring", {18402, 18401, 12079}, "Trainer", "timothy-worthington", "daryl-stack", "Train Artisan Tailoring if required.")
 Add("Tailoring", {18417}, "Vendor", "qia", nil, "Buy and learn Pattern: Runecloth Gloves. Limited stock may need time to replenish.")
@@ -266,9 +272,11 @@ Add("First Aid", {10841, 18629, 18630}, "Trainer", "doctor-gustaf-vanhowzen", "d
 Add("Cooking", {7751}, "Vendor", "catherine-leland", "lizbeth-cromwell", "Buy and learn Recipe: Brilliant Smallfish.")
 Add("Cooking", {7753}, "Vendor", "tansy-puddlefizz", "lizbeth-cromwell", "Buy and learn Recipe: Longjaw Mud Snapper.")
 Add("Cooking", {7755}, "Vendor", "catherine-leland", "naal-mistrunner", "Buy and learn Recipe: Bristle Whisker Catfish.")
-Add("Cooking", {3376}, "Vendor", "kendor-kabonka", "keena", "Buy and learn Recipe: Curiously Tasty Omelet.")
+Add("Cooking", {6500}, "Trainer", "stephen-ryback", "zamja", nil)
 Add("Cooking", {20916}, "Vendor", "kelsey-yance", nil, "Buy and learn Recipe: Mithril Head Trout.")
 Add("Cooking", {18238, 18243}, "Vendor", "gikkix", nil, "Buy and learn the matching fish recipe.")
+
+Add("Mining", {2657, 3304, 2659, 2658, 3307, 3308}, "Trainer", "gelman-stonehand", "makaru", "Use a forge to smelt.")
 
 -- Same-tier alternatives from the Forever trainer directories, reviewed November 16, 2026.
 -- These are recipe-tier pools, never a replacement for vendor/manual/quest sources.
@@ -278,13 +286,15 @@ local function Trainers(ids, alliance, horde)
     for _, key in ipairs(horde) do pool.Horde[#pool.Horde + 1] = points[key] end
     for _, id in ipairs(ids) do sources[id].trainers = pool end
 end
+Trainers({6500}, { "stephen-ryback", "daryl-riknussun" }, { "zamja", "aska-mistrunner" })
+Trainers({2657, 3304, 2659, 2658, 3307, 3308}, { "gelman-stonehand", "geofram-bouldertoe" }, { "makaru", "brom-killian" })
 Trainers({2660, 3320},
     { "aedi-thriceforged", "daeann-steelwind", "groum-stonebeard", "dane-lindgren", "alard-schmied", "delfrum-flintbeard", "tognus-flintfire", "smith-argus", "alphonse-dumas" },
     { "ugthok", "thrag-stonehoof", "basil-frye", "dwukk", "gurdok", "guillaume-sorouy", "angus-hammerhand", "aedi-thriceforged", "daeann-steelwind" })
-Trainers({3326, 2672, 3337, 7818, 2668},
+Trainers({3326, 2672, 3331, 3333, 3337, 2668},
     { "daeann-steelwind", "rotgath-stonebeard", "therum-deepforge", "alard-schmied", "clarise-gnarltree" },
     { "snarl", "karn-stonehoof", "james-van-brunt", "traugh", "angus-hammerhand", "daeann-steelwind" })
-Trainers({2742, 3501, 9920, 7223, 9993, 9931},
+Trainers({3501, 9918, 9920, 7223, 9993, 9931},
     { "bengus-deepforge", "alard-schmied" },
     { "saru-steelfury" })
 Trainers({16641, 9968, 9961},
@@ -329,7 +339,7 @@ Trainers({10548},
 Trainers({2963, 8776},
     { "othesia-evengale", "taleen-shimmerthread", "trianna", "uthrar-threx", "lawrence-schneider", "charles-worth", "grondal-moonbreeze", "eldrin" },
     { "snang", "vhan", "victor-ward", "kilhala", "bowen-brisboise", "othesia-evengale", "taleen-shimmerthread" })
-Trainers({2964, 2402, 3848, 3839, 3852},
+Trainers({2964, 2402, 3848, 3839, 8760},
     { "grarnik-goodstitch", "othesia-evengale", "taleen-shimmerthread", "melynn", "jormund-stonebrow", "sellandus", "charles-worth" },
     { "magar", "tepa", "rhiannon-davis", "grarnik-goodstitch", "mahani", "othesia-evengale", "taleen-shimmerthread" })
 Trainers({3865, 8791, 8799, 12074, 3813, 12049},

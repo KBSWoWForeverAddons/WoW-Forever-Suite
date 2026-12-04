@@ -45,9 +45,8 @@ function Planner:ResolveStarter(presetID)
     for index = 1, #data.order do
         local spell = data.spells[data.order:sub(index, index)]
         local match = spells[spell]
-        if not match or ambiguous[spell] then
-            return Fail("A starter talent is missing or ambiguous in this tree. The plan needs an update; your drafts are unchanged.")
-        end
+        if not match then return Fail("Talent spell " .. tostring(spell) .. " is missing from this tree.") end
+        if ambiguous[spell] then return Fail("Talent spell " .. spell .. " matches more than one talent in this tree.") end
         local previous = ranks[match.node]
         if previous and previous.entry ~= match.entry then return Fail("Starter plan contains conflicting choices.") end
         local rank = previous and previous.rank + 1 or 1
@@ -58,11 +57,14 @@ function Planner:ResolveStarter(presetID)
         order[index] = { node = match.node, entry = match.entry, rank = rank }
     end
     local clean, reason = self:ValidateOrder(ranks, order)
+    -- Endgame exports describe the final ranks. When their order puts a talent
+    -- ahead of its prerequisites, rebuild the order with the same allocation.
+    if not clean and data.kind ~= "Leveling" then clean = self:BuildSequence(ranks, order) end
     -- Identity/rank-safe reference views remain useful when the client cannot
     -- describe all requirements. Keep learning/copying gated on full validation.
     cache.build = { name = data.name, tree = self.model.tree, hash = self.model.hash,
         ranks = ranks, sequence = clean or order, notes = data.tip, favorite = false, starter = true, data = data,
-        verified = clean ~= nil, reviewReason = reason }
+        verified = clean ~= nil, reviewReason = not clean and reason or nil }
     cache.levels = {}
     return cache.build
 end
@@ -120,43 +122,74 @@ function Planner:FullBuildEnabled()
 end
 
 function Planner:RememberFullBuild()
-    if not self:FullBuildEnabled() or not self:Ready() or not self.expanded then return end
+    if not self.expanded or not self:Ready() or self.model.specUnavailable then return end
+    local group = self.model.specGroup
+    if not group and not self:FullBuildEnabled() then return end
     local build = self:Current()
     if not build then return end
     if not self.guideDB then self:InitializeGuide(nil) end
-    -- Keep the reference character-owned; build records remain in the class library.
-    if self.starter then self.guideDB.fullBuild = {class=self.model.class,starter=true,presetID=build.data.id}
-    elseif Int(build.id,1,1000000000) then self.guideDB.fullBuild = {class=self.model.class,buildID=build.id} end
+    local reference
+    if self.starter then reference = {class=self.model.class,starter=true,presetID=build.data.id}
+    elseif Int(build.id,1,1000000000) then reference = {class=self.model.class,buildID=build.id} end
+    if not reference then return end
+    if group then
+        self.guideDB.fullBuildBySpec = self.guideDB.fullBuildBySpec or {}
+        self.guideDB.fullBuildBySpec[group] = reference
+    else self.guideDB.fullBuild = reference end
 end
 
-function Planner:FullBuild()
-    if not self:FullBuildEnabled() or not self:Ready() then return end
-    local reference = self.guideDB and self.guideDB.fullBuild
-    if not reference then
-        local default = self.starters[self.model.class]
-        if default then return self:StarterBuild(60, default.id) end
-        return
-    end
-    if reference.class ~= self.model.class then return end
+function Planner:ReferenceBuild(reference)
+    if not reference or reference.class ~= self.model.class then return end
     if reference.starter then
         local data = self:PresetData(reference.presetID)
         if data then return self:StarterBuild(60, data.id) end
         return
     end
-    for _, build in ipairs(self:Library() or {}) do
+    for index, build in ipairs(self:Library() or {}) do
         if build.id == reference.buildID and build.tree == self.model.tree and build.hash == self.model.hash
-            and self:Validate(build.ranks) then return build end
+            and self:Validate(build.ranks) then return build, index end
     end
 end
 
+function Planner:MatchesComparisonTree(build, legacy)
+    if not self.model.dualSpec then return true end
+    local learned = not self.model.staged and self:DominantGroup(self.model.native)
+    local planned = learned and self:DominantGroup(build.ranks)
+    if learned and planned then return learned == planned end
+    -- Old selections have no spec identity. Only carry them over on a clear match.
+    return not legacy
+end
+
+function Planner:FullBuild()
+    local model = self.model
+    if not model or model.specUnavailable then return end
+    local saved, group, alwaysShow = self.guideDB, model.specGroup, self:FullBuildEnabled()
+    if not (alwaysShow or self.expanded and group) or not self:Ready() then return end
+    local scoped = saved and group and saved.fullBuildBySpec and saved.fullBuildBySpec[group]
+    local reference = scoped or saved and saved.fullBuild
+    if not reference then
+        local default = alwaysShow and not model.dualSpec and self.starters[model.class]
+        if default then return self:StarterBuild(60, default.id) end
+        return
+    end
+    local build = self:ReferenceBuild(reference)
+    if not build or not self:MatchesComparisonTree(build, not scoped) then return end
+    if group and not scoped then
+        saved.fullBuildBySpec = saved.fullBuildBySpec or {}
+        saved.fullBuildBySpec[group], saved.fullBuild = reference, nil
+    end
+    return build
+end
+
 function Planner:RenderFullBuild(activeDraft)
-    if not self:FullBuildEnabled() or not self:Ready() or activeDraft or self.guiding or self:StarterHelperActive() then return end
+    if activeDraft or self.guiding or self:StarterHelperActive() then return end
     local build = self:FullBuild()
     if not build then return end
     self:RenderGuideMarks(build)
     if build.starter and build.data.kind == "Leveling" and build.sequence and build.sequence[#build.sequence] then
         self:HighlightGuide(build.sequence[#build.sequence], "LEVEL 60")
     end
+    return build
 end
 
 function Planner:RenderStarterHelper()

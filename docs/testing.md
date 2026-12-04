@@ -1,5 +1,36 @@
 # Forever Suite in game testing
 
+## Combat Missing Buffs tooltip and macro shortcuts — December 4, 2026
+
+1. Reload the development build and enter combat with Inner Fire missing and its macro on a visible, bound action-bar button. The icon should show the same key as the bar. Try an ordinary `/cast Inner Fire` and a self or mouseover target condition. Page away from the macro or change its binding and verify the icon updates. A macro with two different cast choices does not produce a spell shortcut.
+2. Hover the missing reminder solo, then hover a group reminder while some players have coverage and some need the buff. Check that the card sits close to the icon, stays on screen near an edge, and shows the affected names in a compact layout. Repeat in a larger group and at a different UI scale. Verify hover dismissal, click-through behavior, expiry countdowns and the existing cooldown swipe. Record the running build and any Lua or taint errors.
+
+The user confirmed the revised tooltip in game. The Ctrl+R Inner Fire action returned `macro, 588, spell` for the visible slot. It had no reminder keybind in either mode. The follow-up test covers this action shape and the equivalent item macro. The development build passed Lua 5.1 syntax, TOC and 57,379 behavior checks. Reload the new build and verify the Inner Fire reminder shows `CR` both in and out of combat.
+
+The user confirmed `CR` first appeared after leaving combat and stayed visible on subsequent pulls. The lone Inner Fire icon was horizontally offset. The player confirmed the separate centering fix in game. The exact running build and combat transitions in the centering retest were unreported. For broader coverage, let another buff expire during the fight and check that it appears in the prepared layout. After combat, the ordinary scan should center the new set of reminders. Lua 5.1, TOC and 57,387 behavior checks passed.
+
+## Talent and profession data refresh — December 4, 2026
+
+1. Open the updated Fury, Shadow, Subtlety, and Survival leveling previews and Holy Paladin endgame preview. Confirm markers and the guide and copy controls. Open Combat Venom PvE and Survival Melee Weaving PvE from **Endgame Builds** and compare their full allocations with their source links.
+2. Open Blacksmithing from an existing saved bronze-section plan and verify it follows the new range through 126. In Cooking at 150, check that the shopping list projects 28 Tangy Clam Meat and 28 Hot Spices for Goblin Deviled Clams before subtracting inventory. The recipe button should point at the correct craft.
+3. On a Mining character below 65, check the Copper Ore estimate and verify that the full route credits copper and tin made before the bronze step. From 120 to 124, **Track section** should be disabled while **Track remaining** still includes later smelting. At 175, both should be disabled. Check Camping for the Expert Campfire and Seed Hybridizer drops and for the updated Tanning Rack requirement.
+
+The addon checks passed 56,949 behavior checks. The material audit covered 2,718 skill states and 1,332,716 assertions. All 74 presets also passed the build 71139 client-data fixture. Native confirmation is pending for this refresh.
+
+## Talent preset validation — December 4, 2026
+
+1. Record the running build and Interface with `/wfs status`. On a Priest, open **Leveling Builds** and preview Discipline, Holy and Shadow. Each should show talent markers and a level schedule. Switch between **My level** and **Full build**. Confirm the guide and customization controls are available when the native tree has no staged edits.
+2. Open each Priest **Endgame Builds** preset and check that the preview shows the intended 51-point allocation. Start the learning guide without clicking a native talent or **Apply Changes**. It should highlight an available next step or explain what blocks it.
+3. Repeat with a Hunter **Survival Leveling Build**, a Druid **Balance Leveling Build**, and an endgame allocation whose order was reconstructed, such as **Frost Mage Raid Mana**. Check that the endgame ranks match the source and `/reload` preserves existing saved comparisons and drafts.
+
+After `/reload`, the user confirmed that all six Priest presets show talent markers and enable **Learn this build** and **Customize a copy**. The running build and Interface were not reported. Starting the learning guide, creating a copy, and testing other classes in game are still pending.
+
+The build 71139 data substitute validated all 72 presets across nine classes.
+
+## Talent comparisons by spec — December 1, 2026
+
+With **Always show full build information** enabled, open a dual-spec Warrior with a previous Fury selection. View Primary and Secondary and check that the Fury marks appear only on the matching tab. Pick a Protection build on the other tab. Switch both the viewed tab and the active spec, then close and reopen Talents and `/reload`. Each tab should recover its own comparison while the native points remain editable. With the setting off, open Builds to see its remembered comparison, then close Builds and check that passive marks clear. Test an unassigned tab, a respec to another tree, and an active learning guide while viewing the other tab. Installed executable is 1.60.1.71139. In-game results are pending.
+
 ## Account money class colors — November 29, 2026
 
 The user confirmed the class colors appeared in game. The running client build, separate bag and bank results, and the fallback for records without a class were unreported. The addon checks cover both tooltip entry points and the neutral fallback.

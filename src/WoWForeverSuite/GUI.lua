@@ -65,7 +65,7 @@ local pages = {
     talents = { title = "Talent Builds", description = "Explore builds on your talent tree without spending points.", rows = {
         { key = "talentPlanner", label = "Talent build planner", help = "Add a build library beside the native talent window.\nStarts off. Drafts are shared across your characters of the same class." },
         { key = "talentPlannerRules", label = "Limit to current level", help = "On: also enforce your current level and earned point budget.\nOff: plan ahead. Tree tiers and prerequisites always apply." },
-        { key = "talentPlannerFullBuild", label = "Always show full build information", help = "With the planner enabled, show the last selected build's comparison markers whenever your talent window opens.\nWorks with Builds closed. Leveling builds show the full level-60 plan. Starts off; never spends points." },
+        { key = "talentPlannerFullBuild", label = "Always show full build information", help = "Show the current spec's remembered comparison even with Builds closed.\nLeveling builds show the full level-60 plan. Talent points are spent manually." },
         { action = "talentsOpen", label = "Open Talent Builds", help = "Create an empty draft or copy the native tree, then edit its overlay.\nLeft-click adds ranks; right-click removes. Drafts save automatically." },
     }, note = "Tree tiers and prerequisites always apply. Turn Limit to current level off to plan ahead.\nSuite build codes work with this planner. Selecting a draft never applies talents." },
     appearance = { title = "Appearance", description = "Choose your settings layout and Suite border color.", rows = {

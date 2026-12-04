@@ -59,6 +59,26 @@ function Planner:Context()
     return { host = host, config = config, tree = tree, class = class }
 end
 
+local function CaptureSpec(model)
+    local api = C_SpecializationInfo
+    local configForGroup = Table(api) and api.GetCombatConfigIDForSpecGroup
+    local primary, secondary = Read(configForGroup, 1), Read(configForGroup, 2)
+    -- Use the configuration on the visible tab, which can differ from the active one.
+    if primary == model.config and secondary ~= model.config then model.specGroup = 1
+    elseif secondary == model.config and primary ~= model.config then model.specGroup = 2 end
+    local count = Read(GetNumSpecGroups)
+    if not Integer(count, 1, 2) then count = Integer(secondary, 1, 100000000) and 2 or 1 end
+    model.dualSpec = count == 2
+    model.specUnavailable = not model.specGroup and (type(configForGroup) == "function" or model.dualSpec)
+end
+
+-- These nodes remain in build 71139's trait tables after being moved off the
+-- class grid. Check the tree and parked coordinates before excluding them.
+local retiredPositions = {
+    [1091] = { [104982] = {102800, 5740}, [105003] = {6820, 39300} }, -- Hunter
+    [1114] = { [105865] = {9280, 21300} }, -- Priest
+}
+
 -- Only getters are used. Never stage, refund, select, load or commit a game config.
 function Planner:Snapshot()
     local model, api = self:Context(), C_Traits
@@ -73,10 +93,14 @@ function Planner:Snapshot()
     model.hash, model.nodes, model.order, model.native = table.concat(encoded), {}, {}, {}
     model.staged = Read(api.ConfigHasStagedChanges, model.config)
     if type(model.staged) ~= "boolean" then return end
+    local retired = retiredPositions[model.tree]
     for _, id in ipairs(ids) do
         local node = Read(api.GetNodeInfo, model.config, id)
         if not Table(node) or not Suite.IsReadable(node.isVisible) then return end
-        if node.isVisible == true then
+        local parked = retired and retired[id]
+        parked = parked and Suite.IsReadable(node.posX) and Suite.IsReadable(node.posY)
+            and node.posX == parked[1] and node.posY == parked[2]
+        if node.isVisible == true and not parked then
             local entries = List(node.entryIDs, 8)
             if not entries or not Integer(node.maxRanks, 0, 100) then return end
             if #entries > 0 and node.maxRanks > 0 then
@@ -115,7 +139,25 @@ function Planner:Snapshot()
         end
     end
     self:CaptureRules(model)
+    CaptureSpec(model)
     return model
+end
+
+function Planner:DominantGroup(ranks)
+    local totals, unknown = {}, 0
+    for id, talent in pairs(ranks) do
+        local rule = self.model.rules[id]
+        if rule and #rule.groups == 1 then
+            local group = rule.groups[1]
+            totals[group] = (totals[group] or 0) + talent.rank
+        else unknown = unknown + talent.rank end
+    end
+    local leader, first, second = nil, 0, 0
+    for group, total in pairs(totals) do
+        if total > first then leader, first, second = group, total, first
+        elseif total > second then second = total end
+    end
+    if first > second + unknown then return leader end
 end
 
 function Planner:Library()
@@ -227,6 +269,7 @@ function Planner:New(name, ranks, notes, sequence, starterCopy)
     self.notice = nil
     self.selected, self.preview, self.undo, self.redo = #builds, true, {}, {}
     self.page = math.ceil(#builds / 5)
+    self:RememberFullBuild()
     self:Render()
     return builds[#builds]
 end
@@ -240,6 +283,7 @@ function Planner:Select(index)
     self.starter = false
     self.selected, self.preview, self.undo, self.redo = index, true, {}, {}
     self.notice = nil
+    self:RememberFullBuild()
     self:Render()
     if self:RulesEnabled() then self:TrimToCurrentLevel() end
 end
@@ -325,8 +369,10 @@ function Planner:Refresh()
     end
     local changed = not self.model or self.model.class ~= model.class or self.model.tree ~= model.tree
         or self.model.hash ~= model.hash or self.model.config ~= model.config
+        or self.model.specGroup ~= model.specGroup
     if changed then
-        if not self.model or self.model.class ~= model.class then self.presetID = nil end
+        self:CloseStarterPanel()
+        self.presetID = nil
         self.starter = false
         self.selected, self.preview, self.undo, self.redo = nil, false, {}, {}
         self.notice, self.guiding = nil, false

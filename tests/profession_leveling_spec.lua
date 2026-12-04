@@ -162,7 +162,7 @@ Suite.Items.ModifiedClick = function(_, id) linkedMaterial=id; return true end
 leveling.frame.materialRows[1]:OnClick("LeftButton")
 equal(linkedMaterial,2835,"leveling Materials row delegates its exact item identity to native link click")
 Suite.Items.ModifiedClick = oldLinkClick
-equal(leveling.frame.materialRows[1].quantity.text, "90 x", "first quantity matches published list")
+equal(leveling.frame.materialRows[1].quantity.text, "198 x", "first quantity matches published list")
 equal(leveling.frame.scroll.suiteMaximum > 500, true, "long materials list remains scrollable")
 local shoppingCreated = made
 leveling:Refresh()
@@ -375,7 +375,7 @@ thorium:OnEnter()
 equal(leveling.hovered, nil, "tooltip API rejection clears hover state")
 GameTooltip.SetItemByID = setItem
 thorium:OnEnter()
-leveling:Select(7)
+leveling:Select(8)
 equal(GameTooltip:IsShown(), false, "changing guides dismisses previous material tooltip")
 for _, row in ipairs(leveling.frame.materialRows) do
     equal(row:IsShown(), false, "gathering guide hides unused material rows")
@@ -691,11 +691,15 @@ for index, guide in ipairs(guides) do
 end
 local function Guide(name) for _, guide in ipairs(guides) do if guide.name == name then return guide end end end
 local migrated = Suite.ShoppingList:Normalize({
+    Alchemy = { rank = 52, endSkill = 55 },
     Blacksmithing = { rank = 136, endSkill = 170 },
     Tailoring = { rank = 255, endSkill = 265 },
     Cooking = { rank = 250, endSkill = 275 },
 })
+equal(migrated.Alchemy.endSkill, 56, "a saved Alchemy section follows the revised first route")
 equal(migrated.Blacksmithing.endSkill, 140, "legacy section follows its saved skill when split")
+local stonePlan = Suite.ShoppingList:Normalize({ Blacksmithing = { rank = 124, endSkill = 125 } })
+equal(stonePlan.Blacksmithing.endSkill, 126, "a saved Blacksmithing section follows the revised bronze route")
 equal(migrated.Tailoring.endSkill, 280, "legacy tailoring plan follows extended runecloth section")
 equal(migrated.Cooking.endSkill, 285, "legacy cooking plan follows extended fish section")
 local hidden = Suite.db.professionLevelingHideDone
@@ -715,7 +719,7 @@ equal(ProjectedCount(Guide("Blacksmithing"), 220, "Mithril Bar"), 204, "top proj
 equal(ProjectedCount(Guide("Blacksmithing"), 173, "Solid Grinding Stone"), 0, "planned grinding outputs cover later axes without duplicate shopping")
 equal(ProjectedCount(Guide("Blacksmithing"), 180, "Solid Grinding Stone"), 6, "completed production is not assumed still in inventory")
 equal(ProjectedCount(Guide("Alchemy"), 130, "Fire Oil"), 0, "two oils per craft cover future fire-power ingredients")
-equal(ProjectedCount(Guide("Alchemy"), 145, "Fire Oil"), 20, "partial remaining production leaves only uncovered intermediate demand")
+equal(ProjectedCount(Guide("Alchemy"), 145, "Fire Oil"), 22, "partial remaining production leaves only uncovered intermediate demand")
 equal(ProjectedCount(Guide("Alchemy"), 145, "Firefin Snapper"), 10, "top keeps raw inputs required for planned intermediate production")
 equal(ProjectedCount(Guide("Blacksmithing"), nil, "Iron Bar"), 240, "unknown rank retains full modeled reference")
 equal(ProjectedCount(Guide("Cooking"), 280, "Raw Spotted Yellowtail"), 6, "Cooking keeps the yellowtail step through 285")
@@ -725,7 +729,41 @@ equal(ProjectedCount(Guide("Alchemy"), 250, "Stonescale Oil"), 0, "planned Stone
 equal(ProjectedCount(Guide("Alchemy"), 250, "Stonescale Eel"), 47, "Alchemy shops for eel while the oil step remains")
 equal(ProjectedCount(Guide("Alchemy"), 265, "Stonescale Oil"), 88, "Alchemy checks stock once the oil step is complete")
 equal(ProjectedCount(Guide("Tailoring"), 280, "Ironweb Spider Silk"), 116, "Tailoring shopping switches to the shoulders at 280")
-equal(ProjectedCount(Guide("First Aid"), 260, "Runecloth"), 68, "both late bandages use the revised Runecloth estimate")
+equal(ProjectedCount(Guide("First Aid"), 260, "Runecloth"), 71, "both late bandages use the revised Runecloth estimate")
+equal(ProjectedCount(Guide("Cooking"), 100, "Raw Bristle Whisker Catfish"), 53, "Cooking uses the revised catfish estimate")
+equal(ProjectedCount(Guide("Cooking"), 150, "Tangy Clam Meat"), 28, "Cooking shopping follows the Goblin Deviled Clams step")
+equal(ProjectedCount(Guide("Cooking"), 150, "Raptor Egg"), 0, "the previous omelet route is absent from shopping")
+equal(ProjectedCount(Guide("Tailoring"), 120, "Blue Dye"), 10, "the Azure Silk Hood step contributes its vendor dye")
+equal(ProjectedCount(Guide("Engineering"), 280, "Thorium Bar"), 114, "the final Engineering estimate includes widgets and tubes")
+equal(ProjectedCount(Guide("Mining"), 1, "Copper Ore"), 140, "Mining tracks raw copper for the full smelting route")
+equal(ProjectedCount(Guide("Mining"), 1, "Tin Ore"), 70, "Mining tracks the tin consumed by bronze")
+equal(ProjectedCount(Guide("Mining"), 1, "Copper Bar"), 0, "planned copper smelting supplies the bronze step")
+equal(ProjectedCount(Guide("Mining"), 1, "Tin Bar"), 0, "planned tin smelting supplies the bronze step")
+equal(ProjectedCount(Guide("Mining"), 75, "Tin Bar"), 70, "completed tin output is left to recorded inventory")
+equal(ProjectedCount(Guide("Mining"), 140, "Gold Ore"), 25, "gathering through 155 leaves future smelting available to track")
+local _, finishedMining = leveling:MaterialPlan(Guide("Mining"), 175)
+equal(next(finishedMining), nil, "Mining has no shopping requirement beyond smelting")
+local savedMining = leveling.skills.Mining
+for index, guide in ipairs(guides) do
+    if guide.name == "Mining" then
+        leveling.skills.Mining = { rank = 75, maximum = 150 }
+        leveling:Select(index)
+        equal(leveling.frame.trackSection:IsEnabled(), true, "a smelting section can be tracked")
+        leveling.skills.Mining = { rank = 120, maximum = 150 }
+        leveling:Render()
+        equal(leveling.frame.trackSection:IsEnabled(), false, "the early gathering section cannot create an empty plan")
+        equal(leveling.frame.trackRemaining:IsEnabled(), true, "the early gathering section can still track iron and gold")
+        leveling.skills.Mining = { rank = 140, maximum = 225 }
+        leveling:Render()
+        equal(leveling.frame.trackSection:IsEnabled(), false, "a gathering break cannot create an empty section plan")
+        equal(leveling.frame.trackRemaining:IsEnabled(), true, "a gathering break can still track later smelting")
+        leveling.skills.Mining = { rank = 175, maximum = 225 }
+        leveling:Render()
+        equal(leveling.frame.trackRemaining:IsEnabled(), false, "tracking stops when the last smelting step is complete")
+        break
+    end
+end
+leveling.skills.Mining = savedMining
 equal(ProjectedCount(Guide("Enchanting"), 225, "Dream Dust"), 104, "Artisan Enchanting has the revised Dream Dust estimate")
 equal(ProjectedCount(Guide("Enchanting"), 225, "Illusion Dust"), 88, "Wizard Oil and the final rod both contribute to Illusion Dust")
 equal(#leveling:StepEstimates(Guide("Blacksmithing"), Guide("Blacksmithing").sections[4], 175), 0, "finished recipe removes its step estimate")
@@ -738,7 +776,7 @@ leveling:Select(1)
 for _, row in ipairs(leveling.frame.materialRows) do
     if row.materialID then equal(row.done, false, "manual other-profession guide has no assumed rank") end
 end
-Suite.db.inventory.characters["Guide-Alt-A"].bags.items[785] = 50
+Suite.db.inventory.characters["Guide-Alt-A"].bags.items[785] = 55
 leveling:Refresh()
 local mageroyalNeeds = {}
 for _, row in ipairs(leveling.frame.materialRows) do
@@ -943,7 +981,7 @@ for guideIndex, guide in ipairs(guides) do
         allLearned = false
     end
 end
-equal(professionCount, 8, "all eight crafting recipe guides exercised for both factions")
+equal(professionCount, 9, "all nine recipe guides exercised for both factions")
 for id in pairs(Suite.ProfessionRecipeSources) do equal(seenRecipes[id], true, "acquisition catalog has no orphan recipe IDs") end
 -- Acquisition fixtures check meaningful source choices, not only table shape.
 faction = "Alliance"

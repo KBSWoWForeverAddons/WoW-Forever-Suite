@@ -779,12 +779,14 @@ function Buffs:Request(entry)
     return true
 end
 
-local function CoatingMacro(index)
+local function MacroBody(index)
     if not ID(index) or type(GetMacroInfo) ~= "function" then return end
     local ok, _, _, body = pcall(GetMacroInfo, index)
-    if not ok or not Read(body, "string") then return end
+    if ok and Read(body, "string") then return (body:gsub("\r\n", "\n")) end
+end
+
+local function CoatingMacro(body)
     -- Recognize the two explicit targets used by the Suite coating macros.
-    body = body:gsub("\r\n", "\n")
     local tooltip = body:match("^#showtooltip([^\n]*)\n")
     local commands = body:gsub("^#showtooltip[^\n]*\n", "")
     local uses, conditions = commands:gsub("/use %[nocombat%] ", "/use ")
@@ -794,26 +796,63 @@ local function CoatingMacro(index)
     return tonumber(item), tonumber(hand), sameTooltip, conditions > 0
 end
 
+local function SpellMacro(body)
+    -- Read the cast commands. An explicit tooltip can display a different spell.
+    local spell
+    for line in body:gmatch("[^\n]+") do
+        local command, arguments = line:match("^%s*(/%S+)%s+(.+)$")
+        if command and command:lower() == "/cast" then
+            for choice in arguments:gmatch("[^;]+") do
+                while choice:find("^%s*%b[]") do choice = choice:gsub("^%s*%b[]", "", 1) end
+                local cast = choice:match("^[%s!]*(.-)%s*$")
+                if cast ~= "" then
+                    if not Text(cast) or cast:find("[%[%],]") then return end
+                    if spell and spell:lower() ~= cast:lower() then return end
+                    spell = cast
+                end
+            end
+        elseif not line:find("^%s*#") and not line:find("^%s*$") then
+            return
+        end
+    end
+    if not spell then return end
+    local name = spell:lower()
+    local id = tonumber(name:match("^%d+$") or name:match("^spell:(%d+)$"))
+    if not id and spell:find("%(") then
+        id = Call(C_Spell and C_Spell.GetSpellIDForSpellIdentifier, spell)
+        if not ID(id) then return end
+    end
+    return id or name
+end
+
 function Buffs:BuildBindingLabels()
-    local labels = { spell = {}, item = {}, [16] = {}, [17] = {} }
+    local labels = { spell = {}, macroSpell = {}, macroKey = {}, item = {}, [16] = {}, [17] = {} }
     if type(GetActionInfo) ~= "function" then return labels end
     Suite.ActionBars:VisitButtons(function(button)
         if not Suite.IsReadable(button) or not button or Call(button.IsVisible,button) ~= true then return end
         if button.IsForbidden and Call(button.IsForbidden,button) ~= false then return end
         local slot=button.action
         if not ID(slot) then return end
-        local ok,kind,id=pcall(GetActionInfo,slot)
+        local ok,kind,id,subtype=pcall(GetActionInfo,slot)
         if not ok or not Read(kind,"string") then return end
         local actionSlot, peacefulOnly = slot, false
         if kind == "macro" or C_ActionBar and Call(C_ActionBar.IsMacroActionWithShowTooltip, slot) == true then
-            local name = C_ActionBar and Call(C_ActionBar.GetActionText, slot)
-            local index = Text(name) and Call(GetMacroIndexByName, name)
-            if not ID(index) then index = kind == "macro" and id or nil end
+            -- An explicit #showtooltip can make a macro action report the displayed spell or item ID.
+            local body
+            if kind == "macro" and Suite.IsReadable(subtype) and subtype ~= "spell" and subtype ~= "item" then
+                body = MacroBody(id)
+            end
+            if not body then
+                local name = C_ActionBar and Call(C_ActionBar.GetActionText, slot)
+                body = MacroBody(Text(name) and Call(GetMacroIndexByName, name))
+            end
+            if not body then return end
             local sameTooltip
-            id, kind, sameTooltip, peacefulOnly = CoatingMacro(index)
+            id, kind, sameTooltip, peacefulOnly = CoatingMacro(body)
             actionSlot = sameTooltip and slot or nil
+            if not id then id, kind = SpellMacro(body), "macroSpell" end
         end
-        if not kind or not labels[kind] or not ID(id) then return end
+        if not kind or not labels[kind] or not (ID(id) or kind == "macroSpell" and Text(id)) then return end
         local command=button.bindingAction
         local key=Text(command) and Call(GetBindingKey,command)
         if not Text(key) then
@@ -857,7 +896,22 @@ function Buffs:ActionBinding(spellID, itemID, hand)
         return specific and specific.label or direct and direct.label, slot
     end
     local spell = spellID and labels.spell[spellID]
-    if spell then return spell.label, spell.slot end
+    if spell and spell.label then return spell.label, spell.slot end
+    local macros = labels.macroSpell
+    if spellID and macros and next(macros) then
+        local key = labels.macroKey[spellID]
+        if key == nil then
+            local macro = macros[spellID]
+            if not macro or not macro.label then
+                local name = Call(C_Spell and C_Spell.GetSpellName, spellID)
+                if Text(name) then macro = macros[name:lower()] end
+            end
+            key = macro and macro.label or false
+            labels.macroKey[spellID] = key
+        end
+        if key then return key, spell and spell.slot end
+    end
+    if spell then return nil, spell.slot end
 end
 
 local function ReminderAction(entry)
@@ -1026,9 +1080,9 @@ function Buffs:LayoutEntries(entries, size)
             end
         end
         local leading = rows
-        for index, key in ipairs(native and native.order or {}) do
-            local entry = nativeEntries[key]
-            if entry then Position(entry, index, native.count, leading) end
+        local current = native and native:LayoutOrder(nativeEntries) or {}
+        for index, key in ipairs(current) do
+            Position(nativeEntries[key], index, #current, leading)
         end
     end
     local leading = rows
@@ -1076,6 +1130,7 @@ function Buffs:Refresh()
         self:SyncImbueAnchor()
         if self.bar then self:StopMoving(self.bar); self.bar:Hide() end
         self.entries = {}
+        if Enabled() and Suite.CombatBuffs then Suite.CombatBuffs:Place() end
         if not Enabled() then self.notices = {} end
         return
     end

@@ -17,6 +17,17 @@ local function IDs(value, limit)
     return result
 end
 local function Flag(flags, mask) return math.floor(flags / mask) % 2 == 1 end
+local function Unset(value) return Suite.IsReadable(value) and (value == nil or value == 0) end
+
+local function ZeroSpending(c, conditionID)
+    if c.type ~= 0 or not Unset(c.playerLevel) or not Unset(c.questID) or not Unset(c.achievementID)
+        or not Unset(c.specSetID) or not Unset(c.traitCondAccountElementID) or not Unset(c.ranksGranted) then return false end
+    if c.spentAmountRequired == 0 and Int(c.traitCurrencyID, 1, 100000000) then return true end
+    -- The Priest and Druid trees also contain an empty Available condition
+    -- with no currency or spending requirement in the 71139 trait data.
+    return (conditionID == 43478 or conditionID == 50974) and not c.isGate and not c.isSufficient
+        and Unset(c.traitCurrencyID) and Unset(c.spentAmountRequired)
+end
 
 -- Enum values are from pinned TraitConstantsDocumentation. Do not use the live
 -- canPurchaseRank/isActive/isMet gate results to validate a different draft.
@@ -98,13 +109,7 @@ function Planner:CaptureRules(model)
                                 or not Suite.IsReadable(c.isGate) or type(c.isGate) ~= "boolean" then out.unknown = true else
                                 out.sufficient = c.isSufficient
                                 if c.isAlwaysMet then out.always = true
-                                elseif c.type == 0 and c.spentAmountRequired == 0 and Int(c.traitCurrencyID, 1, 100000000)
-                                    and c.playerLevel == nil and c.questID == nil and c.achievementID == nil and c.specSetID == nil
-                                    and Suite.IsReadable(c.traitCondAccountElementID) and c.traitCondAccountElementID == nil
-                                    and Suite.IsReadable(c.ranksGranted) and c.ranksGranted == nil then
-                                    -- Build 70790 reports ordinary first-tier availability as
-                                    -- zero spending, even on nodes in several groups. Zero is
-                                    -- satisfied independently of the draft or currency group.
+                                elseif ZeroSpending(c, conditionID) then
                                     out.always = true
                                     rule.zeroSpending = true
                                 elseif c.isGate or Int(c.spentAmountRequired, 1, 10000) then

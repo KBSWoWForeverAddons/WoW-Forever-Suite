@@ -1,5 +1,55 @@
 # WoW Forever addon development reference
 
+## Combat Missing Buffs tooltip and macro shortcuts — December 4, 2026
+
+The screenshot shows a large gap below the reminder and excess space below a single name. The card was anchored below a legacy caption area and sized for every prepared recipient. It now anchors to the icon bounds, clamps to the screen, and lays the prepared names out in up to four columns. Blizzard's existing masks control each name's visibility. The tooltip can still have empty slots for covered members.
+
+Missing Buffs previously recognized only equipment-slot coating macros. It now matches readable single-spell `/cast` macros to visible action-bar bindings, including conditional targets for that spell. It uses the cast command to identify the spell and keeps the cooldown source tied to the actual spell or its direct action slot. Ambiguous casts and sequences are skipped. Native expiry art still owns its countdown. [Forever action bar API](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/ActionBarFrameDocumentation.lua) · [Forever spell API](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/SpellDocumentation.lua)
+
+The user confirmed the tighter tooltip in game and reported the Inner Fire shortcut missing in both modes. The visible Ctrl+R action in slot 47 returned `macro, 588, spell` and the action text `CR`. The loader now resolves spell- and item-subtype macros by action text. Actions that supply a macro index still use it directly. The binding parser continues to verify the cast from the macro body.
+
+The user confirmed `CR` appeared after leaving combat and stayed on subsequent combat entries. The screenshots showed the lone Inner Fire icon about half a slot to the right of the title. Covered spell families occupied horizontal slots in both modes. Suite now centers the missing spells identified by the ordinary buff scan and prepares other spell families in rows below them. The native renderer can reveal those slots during combat. Suite keeps the prepared positions fixed until it can scan outside combat again. The player confirmed the Inner Fire centering fix in game.
+
+## Talent and profession data refresh — December 4, 2026
+
+Updated the four leveling schedules and Holy Paladin endgame allocation listed in the audit and added Combat Venom and Survival Melee Weaving. The 74 presets pass validation with the build 71139 client-data fixture. [Preset sources](talent-preset-sources.md)
+
+The eight crafting guides now use refreshed recipes and per-craft inputs for the primary route. Where the source offers a choice, the shopping list uses the route described in the guide. Blacksmithing uses Heavy Mithril and Imperial Plate, with Mithril Spurs and alternative finishes explained in the steps. Leatherworking keeps the source's Runic Leather Headband route and explains the pattern-dependent alternatives. Older Alchemy and Blacksmithing section plans follow their previous starting skill to the revised section.
+
+Mining adds an optional smelting shopping plan through 175. The shared material calculator credits copper and tin produced by unfinished earlier steps when estimating bronze. Gathering-only sections have no purchase target. Smelting and Goblin Deviled Clams use faction-specific trainer waypoints. The coordinates come from the trainer pages linked by the guides. Fishing and Cooking retain their combined guide link. Camping records the Expert Campfire and Seed Hybridizer drops, Leatherworking 125 for Tanning Rack, and Cooking 90 for placing the Journeyman Campfire. [Mining](https://www.wow-professions.com/forever/mining-leveling-guide) · [Mining trainers](https://www.wow-professions.com/forever/mining-trainers) · [Cooking trainers](https://www.wow-professions.com/forever/cooking-trainers) · [Camping](https://www.wow-professions.com/forever/camping-guide)
+
+## Profession guide source audit — December 4, 2026
+
+Compared all 14 built-in WoW-Professions references and the Fishing and Cooking cross-link. Compared crafting steps and quantities with the shared shopping estimates in `ProfessionGuideData.lua`, and checked Camping against the current article and Blizzard hotfix notes. The table records what differed before the refresh. [WoW-Professions Forever index](https://www.wow-professions.com/forever)
+
+| Guide | Source difference |
+| --- | --- |
+| [Alchemy](https://www.wow-professions.com/forever/alchemy-leveling-guide) | New early skill breaks and craft counts. The source also lists the Philosopher's Stone and its four materials for players who want to transmute. |
+| [Blacksmithing](https://www.wow-professions.com/forever/blacksmithing-leveling-guide) | Reworked stone and bronze steps. Silvered Bronze Boots and Gauntlets replace part of the early route. Mithril Spurs and Heavy Mithril now have distinct material lists and late options. |
+| [Cooking](https://www.wow-professions.com/forever/cooking-leveling-guide) | The current route estimates 53 Catfish and follows with 28 Goblin Deviled Clams for 150–175. Suite estimates 55 Catfish followed by 30 Omelets. |
+| [Enchanting](https://www.wow-professions.com/forever/enchanting-leveling-guide) | The opening Mote of Magic and essence steps meet at skill 21. The source also revises the Gloves - Agility estimate and adds a Greater Strength alternative. |
+| [Engineering](https://www.wow-professions.com/forever/engineering-leveling-guide) | New Bronze-era step boundaries and craft counts. The current Thorium route uses Widgets through 286, then Tubes. |
+| [First Aid](https://www.wow-professions.com/forever/first-aid-leveling-guide) | Same main bandage progression with revised cloth estimates. For example, Silk Bandages and Heavy Silk Bandages each use 47 crafts in the source and 44 in Suite. |
+| [Leatherworking](https://www.wow-professions.com/forever/leatherworking-leveling-guide) | Revised early hide and glove steps and separate late routes based on which patterns the player can get. The old 49-headband default needs comparison with the new branches. |
+| [Tailoring](https://www.wow-professions.com/forever/tailoring-leveling-guide) | Revised wool and silk estimates, a silk hood option, and updated Crimson Silk skill ranges. The source estimates 37 Wool Bolts versus 45 in Suite. |
+| [Mining](https://www.wow-professions.com/forever/mining-leveling-guide) | Adds smelting through roughly 175 with mining breaks. Ore inputs and reused bars need to be evaluated together if added to shopping plans. |
+| [Herbalism](https://www.wow-professions.com/forever/herbalism-leveling-guide) and [Skinning](https://www.wow-professions.com/forever/skinning-leveling-guide) | Trainer guidance and route details have expanded, including Skinning at 75–150 and later raptor routes. |
+| [Camping](https://www.wow-professions.com/forever/camping-guide) | Expert Campfire now lists Slavecrusher Grox and Seed Hybridizer lists Tendris Warpwood. Tanning Rack is listed at Leatherworking 125. Blizzard confirms the Journeyman Campfire placement gate is Cooking 90. |
+
+The core Fishing and Lockpicking routes and the Fishing and Cooking cross-link still match. The Lockpicking source removed its old uncertainty note. Wow-Professions also discusses the **Working Overtime** Legacy perk in several crafting guides. It changes expected craft counts after recipes turn yellow or green, so estimates should be described in terms of the assumed skill-up rate. [Blizzard hotfixes](https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-3-2026/2403040/1)
+
+## Talent preset validation — December 4, 2026
+
+The Priest report exposed two gaps in the preset checks. The 71139 trait tables retain off-grid nodes, including a duplicate Holy Specialization for Priest and a duplicate Lightning Reflexes for Hunter. The snapshot skips the retired records at their exact parked coordinates. Priest and Druid also contain known empty availability conditions. Recognize those conditions only when their requirement fields are absent or zero, while enforcing the tree's spending gates.
+
+All 27 leveling schedules and 45 endgame allocations resolve and validate against a substitute assembled from build 71139 trait tables and hotfixed talent positions, identities and rank limits. Fifteen endgame exports required rebuilding their point order to satisfy prerequisites. The regenerated orders preserve every intended rank. The 27 leveling schedules keep their source order. [Blizzard trait API definitions](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/SharedTraitsDocumentation.lua) · [Zephras 71139 client data, CC BY 4.0](https://zephras.com/data/forever/enUS/talents/1.60.1.71139.json)
+
+The user confirmed after reloading that all six Priest presets display talent markers and enable the learning and customization controls. [In-game test results](testing.md#talent-preset-validation--december-4-2026)
+
+## Talent comparisons by spec — December 1, 2026
+
+The prior character-wide reference made the Fury badges carry over to the player's Protection tab. The planner now uses the config displayed by the native tab and maps it to Primary or Secondary. Explicit build selections store stable references per character and tab. Compare the highest unambiguous tree totals for the learned ranks and plan. A legacy selection is assigned when the two trees match on a dual-spec character. A followed guide resumes on its original tab. Build records and the native points still use their existing owners. The per-spec selection interaction is inspired by zTalentPlanner. [Blizzard's Forever tab handling](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_PlayerSpells/Camelot/ClassTalents/Blizzard_ClassTalentsFrame.lua#L162) · [zTalentPlanner](https://www.curseforge.com/wow/addons/ztalentplanner#description)
+
 ## Objective tracker placement — November 29, 2026
 
 The user reported small intermittent shifts while playing. WoW can move the All Objectives header within the tracker to reserve space above it. Suite's fill already followed that header, but the outer border started at the top of the native frame. The border now follows the header and visible objective content with the fill. The collapse reminder also pauses restoration during Edit Mode and resumes on the native exit event. WoW continues to own the position and saved layout. Review used the [Forever tracker layout on build 71139](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_ObjectiveTracker/Blizzard_ObjectiveTracker.lua#L50). The cause of the intermittent movement still needs a live comparison of the header and frame position.

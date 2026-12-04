@@ -38,4 +38,4 @@ Training catalog facts are adapted from fusionpit/WhatsTraining (MIT), Forever r
 
 ChatCopyPaste 1.41 by Novaspark/Venomisto is a behavior reference for the on-demand chat copy window. Suite's implementation and presentation are original; no ChatCopyPaste source, assets or libraries are included.
 
-Profession leveling summaries are original short references informed by the WoW Forever articles at https://www.wow-professions.com/forever/, reviewed November 11, 2026. Each entry includes its source URL. Website articles, images, maps and macros are not reproduced. WoW-Professions is not affiliated with or an endorser of Forever Suite.
+Profession leveling summaries are original short references informed by the WoW Forever articles at https://www.wow-professions.com/forever/, reviewed December 4, 2026. Each entry includes its source URL. Website articles, images, maps and macros are not reproduced. WoW-Professions is not affiliated with or an endorser of Forever Suite.

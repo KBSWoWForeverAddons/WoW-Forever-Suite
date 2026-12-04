@@ -870,7 +870,7 @@ local function MaterialKey(item) return item[2] or item[3] end
 function Leveling:RemainingShopping(guide, rank)
     if not guide or not guide.estimates then return end
     local shopping, produced = {}, {}
-    shopping.note = "Uses the primary recipes below and reuses intermediate items made by earlier remaining steps. Recipe quests and optional alternatives are not included. Click a craftable material to open its recipe; Shift-click for auction search or chat."
+    shopping.note = "Estimates use the primary route and credit intermediate crafts. Working Overtime can reduce the number of crafts. Budget separately for quests and alternatives. Click a craftable material for its recipe or Shift-click for auction search or chat."
     for _, section in ipairs(guide.sections) do
         local group, merged, target = { rows = {}, endSkill = section[2] }, {}, section[1]
         for _, estimate in ipairs(self:StepEstimates(guide, section, rank)) do
@@ -1109,18 +1109,28 @@ function Leveling:Place()
     if side == "LEFT" then frame:SetPoint("TOPRIGHT", owner, "TOPLEFT", -gap, 0)
     else frame:SetPoint("TOPLEFT", owner, "TOPRIGHT", gap, 0) end
 end
+local function TrackingRange(guide, rank)
+    if not guide or not guide.estimates or not Number(rank) then return end
+    local section
+    for _, candidate in ipairs(guide.sections) do
+        if CurrentSection(candidate, rank) then section = candidate; break end
+    end
+    local remaining = false
+    for _, recipe in ipairs(guide.estimates) do
+        if rank < recipe[2] then
+            remaining = true
+            if section and CurrentSection(section, recipe[1]) then return section[2], true end
+        end
+    end
+    return nil, remaining
+end
 function Leveling:TrackMaterials(sectionOnly)
     if not self:Enabled() or InCombatLockdown() or not self.open then return end
     local guide, rank = guides[self.selected], self:GuideSkill()
     if not guide or not guide.estimates or not Number(rank) then Suite.Print("Choose a modeled guide with a known skill level first."); return end
-    local limit
-    if sectionOnly then
-        for _, section in ipairs(guide.sections) do
-            if rank >= section[1] and rank < section[2] then limit = section[2]; break end
-        end
-        if not limit then Suite.Print("There is no unfinished section at this skill level."); return end
-    end
-    Suite.ShoppingList:ToggleReview(guide.name, rank, limit, self.frame)
+    local limit, remaining = TrackingRange(guide, rank)
+    if not remaining or sectionOnly and not limit then Suite.Print("There are no materials left to track here."); return end
+    Suite.ShoppingList:ToggleReview(guide.name, rank, sectionOnly and limit or nil, self.frame)
 end
 function Leveling:CreatePanel()
     if self.frame or InCombatLockdown() then return end
@@ -1218,9 +1228,9 @@ function Leveling:Render(reset)
     frame.scroll:SetVerticalScroll(frame.scroll.suiteOffset)
     Suite.ProfessionRoutes:AfterRender()
     frame.guideDropdown:SetText(guide and guide.name or "Choose profession")
-    local canTrack = guide and guide.estimates ~= nil and Number(rank)
-    frame.trackSection:SetEnabled(canTrack == true and rank < 300)
-    frame.trackRemaining:SetEnabled(canTrack == true)
+    local trackedEnd, remaining = TrackingRange(guide, rank)
+    frame.trackSection:SetEnabled(trackedEnd ~= nil)
+    frame.trackRemaining:SetEnabled(remaining == true)
     frame.hideDone:SetText(self:ViewOption("professionLevelingHideDone") and "Show completed" or "Hide completed")
     frame.autoSteps:SetText(self:ViewOption("professionLevelingAutoSteps") and "Auto steps: On" or "Auto steps: Off")
     frame.hideStocked:SetText(self:ViewOption("professionLevelingHideStocked") and "Show Stocked" or "Hide Stocked")

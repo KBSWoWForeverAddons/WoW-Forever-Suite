@@ -254,7 +254,6 @@ end
 
 function Planner:Render()
     if InCombatLockdown() or not self.root then return end
-    self:RememberFullBuild()
     local build = self.model and self:Current()
     local active = self.expanded == true and self.preview == true and not self.starter and build ~= nil and self:Ready()
     self.overlay:SetShown(active); self.footer:SetShown(active)
@@ -344,6 +343,7 @@ function Planner:Render()
             if active then self:RenderNode(id, node, draft, level, budget) end
         end
     end
+    local comparisonBuild = self:RenderFullBuild(active)
     if active then
         self:RenderConnections(build)
         self.buildLevelText:SetText(self:BaselineLevelText(points))
@@ -367,6 +367,11 @@ function Planner:Render()
             self.status:SetText(self.analysis.unplaced .. " ranks need review • see tooltip\n" .. comparison)
         end
     elseif build then self.status:SetText("Selected: " .. build.name .. "\nClick Learn this build to spend real points.")
+    elseif self.model.dualSpec then
+        local group = self.model.specGroup
+        if comparisonBuild then self.status:SetText((group == 1 and "Primary" or "Secondary") .. " · " .. comparisonBuild.name)
+        elseif group then self.status:SetText("No comparison for " .. (group == 1 and "Primary" or "Secondary") .. ".\nChoose a build to compare.")
+        else self.status:SetText("Talent spec unavailable.\nChoose a build to preview it.") end
     else self.status:SetText("Choose a saved build above.\nThen click Learn this build.") end
     if build and not self.guiding then
         self.ruleHint:SetText(self.starter and "Preview compares the built-in plan.\nEdit copy creates your own editable draft."
@@ -388,7 +393,6 @@ function Planner:Render()
     end
     if self.starter and self.starterPanel and self.starterPanel:IsShown() then self:RenderStarterPanel() end
     self:RenderStarterHelper()
-    self:RenderFullBuild(active)
 end
 
 function Planner:HideGuideMarks()
@@ -539,6 +543,7 @@ function Planner:OpenStarterPanel()
     local level = self:Budget()
     if not self.starter then self.starterLevel = type(level) == "number" and math.max(1, math.min(60, level)) or 10 end
     self.starter, self.preview, self.expanded = true, true, true
+    self:RememberFullBuild()
     self.notice = nil; self.starterPanel:Show(); self:Render(); self:RenderStarterPanel()
 end
 

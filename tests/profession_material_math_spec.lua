@@ -63,7 +63,10 @@ for _, guide in ipairs(guides) do
             end
             Expect(owners, 1, guide.name .. " recipe belongs to exactly one section")
         end
-        for skill = 1, 299 do Expect(covered[skill], true, guide.name .. " includes a recipe at skill " .. skill) end
+        for skill = 1, 299 do
+            local mine = guide.name == "Mining" and (skill >= 175 or (skill >= 120 and skill < 125) or (skill >= 138 and skill < 155))
+            Expect(covered[skill] == true, not mine, guide.name .. " has the expected recipe coverage at skill " .. skill)
+        end
         for skillIndex = -1, 300 do
             local skill = skillIndex >= 0 and skillIndex or nil
             local context = guide.name .. " at " .. tostring(skill)
@@ -120,9 +123,9 @@ for _, guide in ipairs(guides) do
         Expect(shopping, nil, guide.name .. " has no modeled shopping route")
     end
 end
-equal(modeled, 8, "math audit covers all eight modeled professions")
-equal(referenceOnly, 6, "math audit covers six reference-only guides without invented totals")
-equal(states, 2416, "math audit sweeps unknown skill and every integer from zero through 300")
+equal(modeled, 9, "math audit covers all nine modeled professions")
+equal(referenceOnly, 5, "math audit covers five reference-only guides without invented totals")
+equal(states, 2718, "math audit sweeps unknown skill and every integer from zero through 300")
 
 -- Verify the actual rendered stock allocation across unfinished sections.
 local function RenderAudit(guide, skill)

@@ -718,6 +718,75 @@ equal(metadataBuild.sequence,nil,"restricted saved order metadata is discarded b
 equal(Suite.Profiles.excluded.talentBuilds,true,"settings profiles cannot roll back saved builds")
 equal(writes,0,"entire planner lifecycle never invokes a native talent mutation")
 
+do
+    local specAPI, specCount = C_SpecializationInfo, GetNumSpecGroups
+    local primary, secondary = config, config + 1
+    local primaryBuild = planner:New("Primary reference", { [101] = {entry=201,rank=4} })
+    local secondaryBuild = planner:New("Secondary reference", { [103] = {entry=204,rank=2} })
+    local secondaryIndex = #planner:Library()
+    C_SpecializationInfo = { GetCombatConfigIDForSpecGroup = function(group)
+        return group == 1 and primary or secondary
+    end }
+    GetNumSpecGroups = function() return 2 end
+    Suite.db.talentPlannerFullBuild = true
+    planner:InitializeGuide({fullBuild={class=class,buildID=primaryBuild.id}})
+    local function ShowSpec(id, first, second)
+        Live(101,first); Live(102,0); Live(103,second)
+        host:SetConfigID(id); Drain()
+    end
+    activeConfig = primary
+    ShowSpec(secondary,0,2)
+    equal(planner.model.specGroup,2,"the displayed native tab identifies the reference even when it is inactive")
+    equal(planner:FullBuild(),nil,"legacy primary plan does not appear on a different dominant tree")
+    equal(planner.guideMarks[101]:IsShown(),false,"spec switch clears marks from the old reference")
+    equal(planner.guideDB.fullBuild.buildID,primaryBuild.id,"unmatched legacy selection is preserved for the other tab")
+    ShowSpec(primary,4,0)
+    equal(planner:FullBuild(),primaryBuild,"matching primary tab recovers the legacy comparison")
+    equal(planner.guideDB.fullBuildBySpec[1].buildID,primaryBuild.id,"legacy selection is assigned to the matching tab")
+    ShowSpec(secondary,0,2)
+    equal(planner:FullBuild(),nil,"an unassigned secondary tab shows no default build")
+    equal(planner.status:GetText():find("No comparison for Secondary",1,true)~=nil,true,"empty comparison explains the visible tab")
+    planner:Select(secondaryIndex)
+    equal(planner.guideDB.fullBuildBySpec[2].buildID,secondaryBuild.id,"selecting a build remembers it on the visible tab")
+    ShowSpec(primary,4,0)
+    equal(planner:FullBuild(),primaryBuild,"returning to primary recalls its independent build")
+    equal(planner.guideMarks[101].caption:GetText(),"OK","primary marks compare against the correct build")
+    equal(planner.preview,false,"restored comparison leaves the actual talent tree editable")
+    ShowSpec(primary,0,2)
+    equal(planner:FullBuild(),nil,"a clearly repurposed slot does not retain mismatched comparison marks")
+    ShowSpec(secondary,0,2)
+    local savedSpecs = Suite.Copy(planner.guideDB)
+    planner:InitializeGuide(savedSpecs); planner.model=nil; planner:Refresh()
+    equal(planner:FullBuild(),secondaryBuild,"secondary choice survives character-state reload")
+    equal(planner.guideMarks[103].caption:GetText(),"OK","secondary marks compare against the correct build")
+    planner.expanded=false; planner:Refresh()
+    equal(planner.panel:IsShown(),false,"a passive reference does not open Builds automatically")
+    equal(planner.guideMarks[103]:IsShown(),true,"the always-show setting keeps the scoped marks with Builds closed")
+    planner.expanded=true; planner:Refresh()
+    ShowSpec(secondary+1,0,2)
+    equal(planner:FullBuild(),nil,"an unavailable slot identity never falls back to the other tab")
+    ShowSpec(primary,4,0)
+    local primaryIndex
+    for index, build in ipairs(planner:Library()) do if build == primaryBuild then primaryIndex=index end end
+    planner:Select(primaryIndex); planner:StartGuide()
+    equal(planner.guideDB.specGroup,1,"the learning guide also records its own native tab")
+    ShowSpec(secondary,0,2)
+    equal(planner.guiding,false,"a saved primary guide cannot override the secondary comparison")
+    equal(planner:FullBuild(),secondaryBuild,"switching to secondary keeps its own passive comparison")
+    ShowSpec(primary,4,0)
+    equal(planner.guiding,true,"the guide resumes when its original tab returns")
+    planner:StopGuide()
+    Suite.db.talentPlannerFullBuild=false
+    ShowSpec(secondary,0,2)
+    equal(planner:FullBuild(),secondaryBuild,"an open Builds pane still shows the selected spec comparison")
+    planner.expanded=false; planner:Render()
+    equal(planner.guideMarks[103]:IsShown(),false,"with Builds closed, the existing always-show preference controls marks")
+    planner:InitializeGuide(nil); planner.model=nil
+    C_SpecializationInfo, GetNumSpecGroups = specAPI, specCount
+    ShowSpec(primary,0,0)
+    equal(writes,0,"switching reference builds never calls a native talent mutation")
+end
+
 -- Starter fixtures exercise resolution against changing client identifiers and
 -- rules. They do not stand in for native class-tree verification.
 local previousModel, previousClass = planner.model, class
@@ -876,7 +945,7 @@ for token, data in pairs(planner.starters) do
     equal(planner.guideMarks[full.sequence[51].node]:IsShown(),false,token.." disabling persistent comparison clears its marks")
     Suite.db.talentPlannerFullBuild=true
     planner.expanded,planner.preview,planner.starter=true,false,false
-    planner.selected=#planner:Library();planner:Render()
+    planner:Select(#planner:Library())
     savedReference=Suite.Copy(planner.guideDB)
     equal(savedReference.fullBuild.buildID,limited.id,token.." choosing a personal build remembers its stable ID")
     planner.expanded=false;planner.selected=nil;planner:InitializeGuide(savedReference);planner:Render()
@@ -1000,9 +1069,26 @@ do
         equal(planner:FullBuild().data,planner.starters[token],token.." legacy reference migrates to original default spec")
         planner:InitializeGuide({class=token,starter=true,presetID={secret=true}})
         equal(planner.guideDB.starter,nil,token.." restricted preset identity rejects saved guide")
+        if token == "WARRIOR" then
+            local fury, protection
+            for _, data in ipairs(list) do
+                if data.name == "Fury PvE Build" then fury = data
+                elseif data.name == "Protection Leveling Build" then protection = data end
+            end
+            planner:InitializeGuide(nil)
+            model.dualSpec, model.specGroup = true, 1
+            planner:ChoosePreset(fury.id)
+            model.specGroup = 2
+            planner:ChoosePreset(protection.id)
+            local saved = planner:InitializeGuide(Suite.Copy(planner.guideDB))
+            equal(saved.fullBuildBySpec[1].presetID,fury.id,"choosing Protection in Secondary preserves the chosen Fury preset")
+            equal(planner:FullBuild().data,protection,"the secondary comparison restores the chosen Protection preset")
+            model.specGroup = 1
+            equal(planner:FullBuild().data,fury,"the primary comparison restores the chosen Fury preset")
+        end
         Suite.db.talentPlannerFullBuild=false
     end
-    equal(count-levelingCount,45,"all 45 sourced endgame variants are covered")
+    equal(count-levelingCount,47,"all 47 sourced endgame variants are covered")
     equal(levelingCount,27,"all 27 Forever talent specs have leveling paths")
     equal(worldCount,3,"three world/PvP variants are not mislabeled as PvE")
     planner:CloseStarterPanel(); planner:StopGuide()
@@ -1154,6 +1240,73 @@ do
     for key,value in pairs(savedAPI)do C_Traits[key]=value end
     host.GetTalentButtonByNodeID=savedButtonGetter
     Suite.db.talentPlannerRules=savedLimit
+end
+
+-- Build 71139 can expose a parked Holy Specialization node alongside the
+-- current one, and some Available conditions omit currency and spend fields.
+do
+    local savedClass, savedTree, savedAPI = class, tree, C_Traits
+    local savedModel, savedCache, savedPresets = planner.model, planner.starterCache, planner.presets.PRIEST
+    class, tree = "PRIEST", 1114
+    local active, retired, second = 110855, 105865, 105866
+    local emptyCondition = {type=0, isAlwaysMet=false, isSufficient=false, isGate=false}
+    local function Trait(entry, x, y, conditionIDs)
+        return {isVisible=true, maxRanks=5, ranksPurchased=0, entryIDs={entry}, flags=0, type=0,
+            activeRank=0, ranksIncreased=0, groupIDs={11615}, conditionIDs=conditionIDs, posX=x, posY=y, visibleEdges={}}
+    end
+    local apiNodes = {
+        [active]=Trait(137847, 6220, 2130, {43478}),
+        [retired]=Trait(130101, 9280, 21300, {}),
+        [second]=Trait(130102, 6820, 2730, {43478}),
+    }
+    C_Traits = setmetatable({
+        GetTreeNodes=function() return {retired, second, active} end,
+        GetNodeInfo=function(_, id) return apiNodes[id] end,
+        GetEntryInfo=function(_, id) return {maxRanks=5, definitionID=id, conditionIDs={}} end,
+        GetDefinitionInfo=function(id) return {spellID=id==130102 and 14908 or 14889} end,
+        GetGroupDisplayInfoByTreeID=function() return {{groupID=11615, displayName="Holy"}} end,
+        GetConditionInfo=function() return emptyCondition end,
+    }, {__index=savedAPI})
+    planner.presets.PRIEST = {
+        {id="leveling", kind="Leveling", spells={a=14889,b=14908}, order="aaaaab"},
+        {id="endgame", kind="Endgame", spells={a=14889,b=14908}, order="baaaaa"},
+        {id="badLeveling", kind="Leveling", spells={a=14889,b=14908}, order="baaaaa"},
+        {id="badEndgame", kind="Endgame", spells={a=14889,b=14908}, order="baaaa"},
+    }
+    planner.model = planner:Snapshot()
+    equal(planner.model.nodes[retired],nil,"parked Priest duplicate is omitted from the native snapshot")
+    equal(planner.model.rules[second].tier.points,5,"empty Available condition preserves the tier gate")
+    local leveling = planner:ResolveStarter("leveling")
+    equal(leveling.verified,true,"a known empty Available condition permits validation")
+    equal(leveling.ranks[active].entry,137847,"Holy Specialization resolves to the active entry")
+    equal(leveling.sequence[1].node,active,"valid leveling plans keep their first point")
+    local full = planner:ResolveStarter("endgame")
+    equal(full.verified,true,"endgame exports can be ordered after their prerequisites")
+    equal(full.ranks[active].rank,5,"reordering preserves the prerequisite allocation")
+    equal(full.ranks[second].rank,1,"reordering preserves the gated talent allocation")
+    equal(full.sequence[6].node,second,"reorder places the gated talent after five points")
+    equal(#planner:ValidateOrder(full.ranks,full.sequence),6,"reconstructed endgame order passes independent validation")
+    leveling = planner:ResolveStarter("badLeveling")
+    equal(leveling.verified,false,"an invalid leveling schedule remains comparison-only")
+    equal(leveling.sequence[1].node,second,"leveling never silently changes the guide's order")
+    equal(planner:ResolveStarter("badEndgame").verified,false,"an impossible endgame allocation remains comparison-only")
+
+    emptyCondition.traitCurrencyID, emptyCondition.spentAmountRequired = 0, 0
+    planner.model = planner:Snapshot()
+    equal(planner:ResolveStarter("leveling").verified,true,"explicit zero values are equivalent to absent empty-condition fields")
+    emptyCondition.traitCondAccountElementID = {secret=true}
+    planner.model = planner:Snapshot()
+    equal(planner:ResolveStarter("leveling").verified,false,"restricted fields keep an otherwise known condition unverified")
+    emptyCondition.traitCondAccountElementID = nil
+    apiNodes[active].conditionIDs = {43479}
+    planner.model = planner:Snapshot()
+    equal(planner:ResolveStarter("leveling").verified,false,"unknown empty conditions still require verification")
+    apiNodes[retired].posY = 2130
+    planner.model = planner:Snapshot()
+    equal(planner:ResolveStarter("leveling"),nil,"an on-grid duplicate still rejects the entire reference")
+
+    class, tree, C_Traits = savedClass, savedTree, savedAPI
+    planner.model, planner.starterCache, planner.presets.PRIEST = savedModel, savedCache, savedPresets
 end
 
 if planner.timer then planner.timer:Cancel() end
