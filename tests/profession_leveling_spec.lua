@@ -154,8 +154,10 @@ leveling.frame.guideDropdown:OnClick(); leveling.frame.guideDropdown:OnClick()
 equal(leveling.guideMenu:IsShown(), false, "selector toggles guide list closed")
 leveling:Refresh()
 equal(leveling.frame.scroll:GetWidth(), 410, "readable content uses wider panel")
-equal(leveling.frame.text.point[3] < -500, true, "full shopping list precedes leveling prose")
-equal(leveling.frame.materialsHeader.label.text, "−  Required materials", "distinct materials heading appears first")
+equal(leveling.frame.stepsHeader.point[3] > leveling.frame.materialsHeader.point[3], true, "leveling steps precede the full shopping list")
+equal(leveling.frame.stepRows[4].point[3] > leveling.frame.stepRows[1].point[3], true, "current range precedes earlier ranges")
+equal(leveling.frame.stepRows[4].recipeButtons[1].label.text:find("Next recipe", 1, true) ~= nil, true, "current range identifies the next craft")
+equal(leveling.frame.materialsHeader.label.text, "−  Required materials", "full shopping list still has its own heading")
 equal(leveling.frame.materialRows[1].materialID, 2835, "first shopping item uses Rough Stone item ID")
 local oldLinkClick, linkedMaterial = Suite.Items.ModifiedClick
 Suite.Items.ModifiedClick = function(_, id) linkedMaterial=id; return true end
@@ -1004,8 +1006,8 @@ equal(leveling:RecipeLocation(9000000, "|Hworldmap:1455:5250:4150|h[A]|h |Hworld
 equal(leveling:RecipeLocation(9000000, "|Hworldmap:1455:99999:4150|h[Invalid]|h"), nil, "malformed source coordinates are rejected")
 faction = "Horde"
 equal(leveling:RecipeLocation(9920, "|Hworldmap:1455:5250:4150|h[A]|h |Hworldmap:1454:8200:2300|h[H]|h").map, 1454, "catalog picks current faction when native source lists multiple factions")
-assert(loadfile("tests/profession_trainer_spec.lua"))(Suite, equal, function(name)
-    info = { professionName = name, professionID = 197, skillLevel = 30, maxSkillLevel = 75 }
+assert(loadfile("tests/profession_trainer_spec.lua"))(Suite, equal, function(name, rank, maximum)
+    info = { professionName = name, professionID = 197, skillLevel = rank or 30, maxSkillLevel = maximum or 75 }
     allLearned = false
 end, Flush)
 C_TradeSkillUI.OpenRecipe, C_TradeSkillUI.GetRecipeInfo, C_TradeSkillUI.IsRecipeInSkillLine = nil, nil, nil

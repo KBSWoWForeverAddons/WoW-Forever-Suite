@@ -1,5 +1,14 @@
 # Forever Suite in game testing
 
+## Current profession range and trainer pins — December 9, 2026
+
+1. Open Blacksmithing at 173 with completed steps visible. Confirm Green Iron Bracers appear above earlier ranges and Required materials. Check that the recipe and its remaining inputs, Have and Need are visible in the current step. Cross 175 and confirm the next range moves to the top.
+2. Open a missing trainer recipe in the current range and in Route recipes. With multiple eligible trainers, expand Choose trainer location and pin a different zone from the quick pin. Confirm the world map and Suite arrow target the chosen NPC. Repeat with the other faction, a map that rejects pins, and during combat. Check that vendor and manual recipes retain their original destinations.
+3. Open Leatherworking before and after skill 125 with a 150 cap. Verify the Expert requirement and level 20 gate, then pin Telonis in Darnassus on Alliance or Una in Thunder Bluff on Horde. Pin Jarael in Shen'dralas and check the quest prerequisite. Learn Expert and verify the reminder advances to Artisan when the cap changes to 225. Test at cap, with a fully trained profession, with unavailable skill data, and on a gathering profession without a level requirement.
+4. Check the Expert Cooking, First Aid and Fishing book destinations and the Artisan quest steps. Artisan Enchanting should pin the Uldaman entrance in Badlands and identify Annora inside. Record the running build, UI scale, map pin behavior and any taint or layout issues.
+5. Browse Alchemy without a known skill and expand 150–225 Expert. Confirm Expert Alchemy requirements and trainer choices are inside the step above the recipe estimates. Pin a trainer and confirm the waypoint. Collapse the step and verify its choices hide.
+6. With Alchemy at 49/75 and character level 10 or higher, check that Training Available is hidden. Gain one skill point and confirm the red row appears above the scroll area and stays visible while scrolling. Collapse Leveling steps, click the alert, and confirm it expands the relevant step, opens the trainer list, and scrolls to the step. Check on a character below level 10 and after learning Journeyman. The alert should be hidden in both cases.
+
 ## Combat Missing Buffs tooltip and macro shortcuts — December 4, 2026
 
 1. Reload the development build and enter combat with Inner Fire missing and its macro on a visible, bound action-bar button. The icon should show the same key as the bar. Try an ordinary `/cast Inner Fire` and a self or mouseover target condition. Page away from the macro or change its binding and verify the icon updates. A macro with two different cast choices does not produce a spell shortcut.

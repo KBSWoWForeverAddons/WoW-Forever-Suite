@@ -201,6 +201,96 @@ local points = {
     ["stephen-ryback"] = { map = 1453, x = 0.782, y = 0.532, name = "Stephen Ryback, Stormwind City" },
     ["zamja"] = { map = 1454, x = 0.575, y = 0.539, name = "Zamja, Orgrimmar" },
 }
+-- Rank acquisition is independent of the recipes a trainer teaches.
+local function RankPoint(key, map, x, y, name, note)
+    points[key] = { map = map, x = x, y = y, name = name, note = note }
+end
+RankPoint("jarael", 2652, 0.426, 0.781, "Jarael, Shen'dralas", "Requires the Meeting the Magister quest chain")
+RankPoint("kaylaena", 2482, 0.602, 0.614, "Kaylaena Springwhisper, Mount Hyjal")
+RankPoint("melanori", 2652, 0.437, 0.776, "Melanori, Shen'dralas", "Requires the Meeting the Magister quest chain")
+RankPoint("uldaman", 1418, 0.446, 0.121, "Annora, Uldaman entrance in Badlands", "Trainer is inside the dungeon")
+RankPoint("brek", 1456, 0.345, 0.577, "Brek Stonehoof, Thunder Bluff")
+RankPoint("pikkle", 1446, 0.511, 0.281, "Pikkle, Tanaris")
+RankPoint("jandi", 1454, 0.555, 0.397, "Jandi, Orgrimmar")
+RankPoint("komin", 1456, 0.500, 0.401, "Komin Winterhoof, Thunder Bluff")
+RankPoint("martha", 1458, 0.541, 0.497, "Martha Alliestar, Undercity")
+RankPoint("malvor", 1450, 0.455, 0.470, "Malvor, Moonglade")
+RankPoint("firodren", 1457, 0.479, 0.686, "Firodren Mooncaller, Darnassus")
+RankPoint("reyna", 1455, 0.557, 0.590, "Reyna Stonebranch, Ironforge")
+RankPoint("shylamiir", 1453, 0.314, 0.630, "Shylamiir, Stormwind City")
+RankPoint("thuwd", 1454, 0.632, 0.454, "Thuwd, Orgrimmar")
+RankPoint("mooranta", 1456, 0.445, 0.428, "Mooranta, Thunder Bluff")
+RankPoint("killian", 1458, 0.702, 0.591, "Killian Hagey, Undercity")
+RankPoint("eladriel", 1457, 0.642, 0.221, "Eladriel, Darnassus")
+RankPoint("balthus", 1455, 0.397, 0.323, "Balthus Stoneflayer, Ironforge")
+RankPoint("maris", 1453, 0.721, 0.622, "Maris Granger, Stormwind City")
+RankPoint("wulan", 1443, 0.261, 0.697, "Wulan, Desolace")
+RankPoint("shandrina", 1440, 0.495, 0.671, "Shandrina, Ashenvale")
+RankPoint("dirge", 1446, 0.526, 0.281, "Dirge Quikcleave, Tanaris", "Bring 12 Giant Eggs, 10 Zesty Clam Meat and 20 Alterac Swiss")
+RankPoint("lumak", 1454, 0.698, 0.292, "Lumak, Orgrimmar")
+RankPoint("kah", 1456, 0.561, 0.469, "Kah Mistrunner, Thunder Bluff")
+RankPoint("armand", 1458, 0.807, 0.314, "Armand Cromwell, Undercity")
+RankPoint("astaia", 1457, 0.478, 0.567, "Astaia, Darnassus")
+RankPoint("grimnur", 1455, 0.481, 0.065, "Grimnur Stonebrand, Ironforge")
+RankPoint("arnold", 1453, 0.550, 0.696, "Arnold Leland, Stormwind City")
+RankPoint("heming", 1434, 0.275, 0.771, "Old Man Heming, Stranglethorn Vale")
+RankPoint("nat-pagle", 1445, 0.585, 0.599, "Nat Pagle, Dustwallow Marsh")
+
+local function Locations(keys)
+    local locations = {}
+    for key in keys:gmatch("%S+") do locations[#locations + 1] = assert(points[key], key) end
+    return locations
+end
+local function Rank(skill, level, alliance, horde, action)
+    local destinations = { Alliance = Locations(alliance), Horde = horde and Locations(horde) }
+    destinations.Horde = destinations.Horde or destinations.Alliance
+    return { skill = skill, level = level, destinations = destinations, action = action }
+end
+local function CraftRanks(a1, h1, a2, h2, a3, h3)
+    return { [75] = Rank(50, 10, a1, h1), [150] = Rank(125, 20, a2, h2), [225] = Rank(200, 35, a3, h3) }
+end
+local function GatheringRanks(alliance, horde)
+    return { [75] = Rank(50, nil, alliance, horde), [150] = Rank(125, nil, alliance, horde),
+        [225] = Rank(200, nil, alliance, horde) }
+end
+Suite.ProfessionRankTraining = {
+    Alchemy = CraftRanks("lilyssia-nightbreeze tally-berryfizz sylvanna-forestmoon jaxin-chong",
+        "yelmak bena-winterhoof doctor-marsh jaxin-chong", "ainethil linzy-blackbolt", "doctor-herbert-halsey",
+        "kylanna-windwhisper", "rogvar"),
+    Blacksmithing = CraftRanks("therum-deepforge rotgath-stonebeard alard-schmied daeann-steelwind",
+        "snarl karn-stonehoof james-van-brunt daeann-steelwind", "bengus-deepforge alard-schmied", "saru-steelfury",
+        "brikk-keencraft"),
+    Enchanting = CraftRanks("lucan-cordell gimble-thistlefuzz taladan vanessa-sellers",
+        "godan teg-dawnstrider lavinia-crowe", "kitta-firewind vanessa-sellers", "hgarth",
+        "uldaman"),
+    Engineering = CraftRanks("lilliam-sparkspindle trixie-quikswitch finbus-geargrind kaylaena",
+        "nogg franklin-lloyd kaylaena", "springspindle-fizzlegear kaylaena", "roxxik kaylaena",
+        "buzzek-bracketswing kaylaena"),
+    Leatherworking = CraftRanks("simon-tanner fimble-finespindle faldron aayndia-floralwind emerii-tallgust jarael",
+        "karolek tarn arthur-moore brawn krulmoo-fullmoon emerii-tallgust jarael", "telonis jarael", "una jarael",
+        "drakk-stonehand", "hahrana-ironhide"),
+    Tailoring = CraftRanks("sellandus jormund-stonebrow melynn charles-worth grarnik-goodstitch melanori",
+        "magar tepa rhiannon-davis grarnik-goodstitch melanori", "georgio-bolero charles-worth melanori",
+        "josef-gregorian melanori", "timothy-worthington", "daryl-stack"),
+    Mining = GatheringRanks("gelman-stonehand geofram-bouldertoe pikkle", "makaru brek brom-killian pikkle"),
+    Herbalism = GatheringRanks("shylamiir reyna firodren malvor", "jandi komin martha malvor"),
+    Skinning = GatheringRanks("maris balthus eladriel", "thuwd mooranta killian"),
+    Cooking = {
+        [75] = Rank(50, nil, "stephen-ryback daryl-riknussun", "zamja aska-mistrunner"),
+        [150] = Rank(125, nil, "shandrina", "wulan", "Buy and use the Expert Cookbook"),
+        [225] = Rank(225, 35, "dirge", nil, "Complete Clamlette Surprise"),
+    },
+    ["First Aid"] = {
+        [75] = Rank(50, nil, "shaina-fuller nissa-firestone dannelor", "arnok pand-stonebinder mary-edras"),
+        [150] = Rank(125, nil, "deneb-walker", "balai-lokwein", "Buy and use Expert First Aid - Under Wraps"),
+        [225] = Rank(225, 35, "doctor-gustaf-vanhowzen", "doctor-gregory-victor", "Complete Triage"),
+    },
+    Fishing = {
+        [75] = Rank(50, 10, "arnold grimnur astaia", "lumak kah armand"),
+        [150] = Rank(125, 20, "heming", nil, "Buy and use Expert Fishing - The Bass and You"),
+        [225] = Rank(225, 35, "nat-pagle", nil, "Complete Nat Pagle, Angler Extreme"),
+    },
+}
 local sources = {}
 Suite.ProfessionRecipeSources = sources
 local function Add(profession, ids, kind, alliance, horde, note)

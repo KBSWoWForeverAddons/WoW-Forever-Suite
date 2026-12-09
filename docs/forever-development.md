@@ -1,5 +1,11 @@
 # WoW Forever addon development reference
 
+## Profession rank training — December 9, 2026
+
+The guide derives the next rank from the character's current profession cap of 75, 150 or 225. Rank-specific destinations are independent of recipe trainer pools. Crafting generally uses skill gates 50, 125 and 200 and level gates 10, 20 and 35. Mining, Herbalism and Skinning use full trainers and have no character-level gates in the directory. Cooking, Fishing and First Aid use rank books for Expert and quests for Artisan. The destination list is a selection of documented options. Shen'dralas alternatives require the Meeting the Magister quest chain. Annora's pin marks the Uldaman entrance in Badlands. The secondary Artisan quest destinations and training data still need live confirmation.
+
+Sources include the [Forever profession directories](https://www.wow-professions.com/forever), [Leatherworking rank trainers](https://www.wow-professions.com/forever/leatherworking-trainers), [Fishing ranks](https://www.wow-professions.com/forever/fishing-trainers), [First Aid ranks](https://www.wow-professions.com/forever/first-aid-trainers), [Cooking ranks](https://www.wow-professions.com/forever/cooking-trainers), [Dirge Quikcleave](https://www.wow-professions.com/forever/npc/dirge-quikcleave) and [Uldaman entrance reference](https://questing.wiki/wow-forever/dungeons/uldaman/).
+
 ## Combat Missing Buffs tooltip and macro shortcuts — December 4, 2026
 
 The screenshot shows a large gap below the reminder and excess space below a single name. The card was anchored below a legacy caption area and sized for every prepared recipient. It now anchors to the icon bounds, clamps to the screen, and lays the prepared names out in up to four columns. Blizzard's existing masks control each name's visibility. The tooltip can still have empty slots for covered members.

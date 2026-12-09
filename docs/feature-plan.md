@@ -1,5 +1,13 @@
 # Forever Suite feature plan
 
+## Current profession range and trainer pins — December 9, 2026
+
+Show the current range before other ranges and the full shopping list. Start with the next remaining recipe in that range and keep its material counts with the step. A trainer recipe offers a quick pin and faction-specific trainer choices. Use the current skill cap to show Journeyman, Expert or Artisan, the skill and level requirements, and a choice of destinations by name and zone. Describe book purchases and quests as rank steps where applicable.
+
+Repeat rank training inside the leveling step that crosses the old cap. Browsing a step still shows training requirements and pin choices when the character's skill is unavailable.
+
+Show a fixed Training Available row when current character data meets the skill and level requirements for a trainer-taught rank. Clicking it scrolls to the relevant step and opens the trainer choices.
+
 ## Combat Missing Buffs tooltips and macro shortcuts
 
 Keep the tooltip close to the icon and on screen. Use up to four columns for the affected names in larger groups. Blizzard's combat masks still decide which prepared names are visible. Match an action-bar macro's keybind when its cast commands identify a single spell. Generic spell macros use the spell's cooldown source.
