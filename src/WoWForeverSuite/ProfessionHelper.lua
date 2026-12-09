@@ -16,8 +16,12 @@ function Helper:Modifier()
     return Suite.IsReadable(value) and type(value) == "string" and keys[value] and value or "alt"
 end
 function Helper:Enabled() return Suite.db and Suite.IsReadable(Suite.db.modifierDisenchant) and Suite.db.modifierDisenchant == true end
--- Observe only Blizzard's two replacement dialogs; never replace native handlers.
-local replacementAPIs = { REPLACE_ENCHANT = "ReplaceEnchant", TRADE_REPLACE_ENCHANT = "ReplaceTradeEnchant" }
+-- The profession window uses a distinct dialog and API with the same prompt text.
+local replacementAPIs = {
+    REPLACE_ENCHANT = "ReplaceEnchant",
+    REPLACE_TRADESKILL_ENCHANT = "ReplaceTradeskillEnchant",
+    TRADE_REPLACE_ENCHANT = "ReplaceTradeEnchant",
+}
 function Helper:ConfirmReplacement(which)
     if not Suite.IsReadable(which) or type(which) ~= "string" or not replacementAPIs[which]
         or InCombatLockdown() or self.confirmingReplacement

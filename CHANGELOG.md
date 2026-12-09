@@ -1,5 +1,9 @@
 # Forever Suite
 
+## 1.0.36 — December 8, 2026
+
+- **Automatically replace existing enchants** now skips the Yes prompt when you reapply an enchant from the Enchanting window.
+
 ## 1.0.35 — December 4, 2026
 
 - Missing Buffs centers active reminders beneath the title and keeps their placement when combat begins. Buffs that expire mid-fight appear in centered rows. Combat tooltips open closer to the icon and use columns for larger groups.

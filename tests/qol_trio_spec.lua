@@ -98,20 +98,31 @@ equal(writes,0,"reputation stays unchanged by default")
 do
     local oldHook, oldShow, oldFind = hooksecurefunc, StaticPopup_Show, StaticPopup_FindVisible
     local oldReplace, oldTrade = C_Item.ReplaceEnchant, C_Item.ReplaceTradeEnchant
+    local oldTradeskill = C_Item.ReplaceTradeskillEnchant
     local callback, hooks, replacements, trades = nil, 0, 0, 0
+    local tradeskillReplacements = 0
     local popup = Native(100, 100); popup.which = "REPLACE_ENCHANT"
-    StaticPopup_Show = function() end
+    StaticPopup_Show = function(which, ...)
+        popup.which = which
+        popup:Show()
+        if callback then callback(which, ...) end
+        return popup
+    end
     StaticPopup_FindVisible = function(which) if popup.which == which and popup.shown then return popup end end
     hooksecurefunc = function(name, fn) equal(name,"StaticPopup_Show","only observes native popup display"); callback=fn; hooks=hooks+1 end
     C_Item.ReplaceEnchant = function() replacements=replacements+1 end
     C_Item.ReplaceTradeEnchant = function() trades=trades+1 end
+    C_Item.ReplaceTradeskillEnchant = function(...)
+        equal(select("#", ...), 0, "profession replacement API takes no arguments")
+        tradeskillReplacements = tradeskillReplacements + 1
+    end
     helper:Apply(); equal(hooks,0,"disabled enchant option installs no hook")
     Suite.db.autoReplaceEnchant=true; SetCombat(true); helper:Apply()
     equal(hooks,0,"enchant hook installation defers in combat")
     SetCombat(false); Suite.pending.enchantReplacement(); Suite.pending.enchantReplacement=nil
     equal(hooks,1,"enchant option installs independently of disenchant shortcut")
     helper:Apply(); equal(hooks,1,"reapply does not duplicate enchant hook")
-    callback("DELETE_ITEM"); callback("REPLACE_TRADESKILL_ENCHANT"); callback({secret=true})
+    callback("DELETE_ITEM"); callback("BIND_ENCHANT"); callback({secret=true})
     equal(replacements,0,"unrelated and restricted popup types remain manual")
     learned=false; callback("REPLACE_ENCHANT"); learned=true
     equal(replacements,0,"non-enchanter confirmation remains manual")
@@ -140,9 +151,18 @@ do
     equal(trades,1,"trade replacement uses its distinct native API")
     equal(popup.shown,false,"trade confirmation dismisses after replacement")
     equal(replacements,1,"trade never calls own-item replacement")
+    StaticPopup_Show("REPLACE_TRADESKILL_ENCHANT", "Defense +3", "Defense +3")
+    equal(tradeskillReplacements,1,"profession window can replace an enchant with the same enchant")
+    equal(popup.shown,false,"profession confirmation dismisses after replacement")
+    equal(replacements,1,"profession confirmation never calls own-item replacement")
+    equal(trades,1,"profession confirmation never calls trade replacement")
     Suite.db.autoReplaceEnchant=false
+    StaticPopup_Show("REPLACE_TRADESKILL_ENCHANT", "Defense +3", "Defense +3")
+    equal(tradeskillReplacements,1,"disabled option leaves profession replacement manual")
+    equal(popup.shown,true,"disabled option leaves the profession confirmation visible")
     helper.replacementHooked=nil
     C_Item.ReplaceEnchant, C_Item.ReplaceTradeEnchant = oldReplace, oldTrade
+    C_Item.ReplaceTradeskillEnchant = oldTradeskill
     hooksecurefunc, StaticPopup_Show, StaticPopup_FindVisible = oldHook, oldShow, oldFind
 end
 Suite.db.modifierDisenchant=true; SetCombat(true);helper:Apply()
